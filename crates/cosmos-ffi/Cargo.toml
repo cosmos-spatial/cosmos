@@ -1,0 +1,13 @@
+[package]
+name = "cosmos-ffi"
+version = "0.1.0"
+edition = "2024"
+license.workspace = true
+publish = false
+
+[lib]
+name = "cosmos"
+crate-type = ["cdylib"]
+
+[dependencies]
+cosmos-api = { path = "../cosmos-api" }

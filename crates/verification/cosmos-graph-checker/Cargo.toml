@@ -1,0 +1,17 @@
+[package]
+name = "cosmos-graph-checker"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.99"
+license.workspace = true
+publish = false
+
+[dependencies]
+cosmos-foundation = { path = "../../foundation/cosmos-foundation" }
+cosmos-memory = { path = "../../foundation/cosmos-memory" }
+cosmos-runtime = { path = "../../foundation/cosmos-runtime" }
+cosmos-index = { path = "../../foundation/cosmos-index" }
+cosmos-graph-schema = { path = "../../topology/cosmos-graph-schema" }
+
+[lib]
+path = "src/lib.rs"

@@ -1,0 +1,20 @@
+[package]
+name = "cosmos-diagnostics"
+version = "0.1.0"
+edition = "2024"
+license.workspace = true
+publish = false
+
+[dependencies]
+cosmos-foundation = { path = "../cosmos-foundation" }
+
+[dev-dependencies]
+cosmos-runtime = { path = "../cosmos-runtime" }
+
+[[test]]
+name = "ucrt_process"
+harness = false
+
+[[test]]
+name = "terminal_process"
+harness = false

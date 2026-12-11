@@ -1,0 +1,17 @@
+[package]
+name = "cosmos-numeric"
+version = "0.1.0"
+edition = "2024"
+license.workspace = true
+publish = false
+
+[dependencies]
+cosmos-foundation = { path = "../../foundation/cosmos-foundation" }
+cosmos-memory = { path = "../../foundation/cosmos-memory" }
+
+cosmos-runtime = { path = "../../foundation/cosmos-runtime" }
+cosmos-diagnostics = { path = "../../foundation/cosmos-diagnostics" }
+
+[[test]]
+name = "numeric_creation_terminal"
+harness = false

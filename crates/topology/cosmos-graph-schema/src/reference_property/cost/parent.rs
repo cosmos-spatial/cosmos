@@ -1,0 +1,2 @@
+use super::frames as h;use crate::cost::arithmetic::sum;
+pub(super) const fn compute()->Option<u64>{sum(&[(1,h::full_construct()),(1,h::partial_construct()),(1,h::full_scan()),(1,h::partial_scan()),(1,h::source_pair()),(1,h::full_check_source()),(1,h::partial_check_source()),(1,h::full_len()),(1,h::partial_len()),(1,h::full_read()),(1,h::partial_read()),(1,h::query()),(1,h::presence_read()),(1,h::u8_len()),(1,h::u8_get())])}

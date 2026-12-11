@@ -1,0 +1,15 @@
+[package]
+name = "cosmos-region-boundary"
+version = "0.1.0"
+edition = "2024"
+license.workspace = true
+publish = false
+
+[dependencies]
+cosmos-foundation = { path = "../../foundation/cosmos-foundation" }
+cosmos-intersection = { path = "../cosmos-intersection" }
+cosmos-memory = { path = "../../foundation/cosmos-memory" }
+cosmos-numeric = { path = "../../numeric/cosmos-numeric" }
+cosmos-pointset = { path = "../cosmos-pointset" }
+cosmos-runtime = { path = "../../foundation/cosmos-runtime" }
+cosmos-support-checker = { path = "../../verification/cosmos-support-checker" }

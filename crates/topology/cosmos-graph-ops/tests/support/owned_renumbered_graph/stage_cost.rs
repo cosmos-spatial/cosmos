@@ -1,0 +1,23 @@
+//! 最终检查/恢复阶段另计全部父及真实子链，不套普通宿主E。
+use cosmos_foundation::{CancellationState as State,CancellationToken as Tok,Error,ErrorCode,Result as R};
+use cosmos_graph_schema::*;use cosmos_graph_checker::{CheckedDirectedRenumberedGraph as Checked,PreparedDirectedRenumberedGraph as Prep,DirectedRenumberedGraphResult as Obj};
+use cosmos_memory::{BufferLayout,Building,Frozen,LoanBuffer};use cosmos_runtime::{BudgetedBuffer,ResourceLedger,LedgerSnapshot,PendingCharge};use cosmos_index::Domain;
+use super::{planning::Plan,stage::{Mode,StageOutcome},cost::{sum,maximum}};
+type A=&'static[u64];type A8=&'static[u8];type X64=BufferLayout<u64>;type S=DirectedGraphSource<'static>;type Req=DirectedRenumberingRequest<'static,'static>;
+type B64=BudgetedBuffer<'static,u64,Building>;type B8=BudgetedBuffer<'static,u8,Building>;type F64=BudgetedBuffer<'static,u64,Frozen>;type L64=LoanBuffer<'static,u64>;type C=Checked<'static,'static,'static,'static>;type P=Prep<'static>;
+type CR=core::result::Result<C,(Error,F64)>;type PR=core::result::Result<P,(Error,C)>;type FR=core::result::Result<Obj,(Error,P)>;
+type VF=VertexU64PropertyView<'static,'static,'static>;type VP=PartialVertexU64PropertyView<'static,'static,'static,'static>;type EF=EdgeU64PropertyView<'static,'static,'static>;type EP=PartialEdgeU64PropertyView<'static,'static,'static,'static>;type VO=VertexOriginsView<'static,'static,'static,'static>;type EO=EdgeOriginsView<'static,'static,'static,'static>;type EV=EdgeVertexReferenceView<'static,'static,'static>;type VE=PartialVertexEdgeReferenceView<'static,'static,'static,'static>;
+const fn s<T>()->Option<u64>{let n=core::mem::size_of::<T>();if usize::BITS>64&&n>u64::MAX as usize{None}else{Some(n as u64)}}
+pub const fn h_outer()->Option<u64>{sum(&[(17,s::<u64>()),(15,s::<A>()),(3,s::<A8>()),(1,s::<Mode>()),(1,s::<&State>()),(1,s::<Tok<'_>>()),(3,s::<R<()>>()),(2,s::<Error>()),(1,s::<Option<u64>>()),(1,s::<R<u64>>()),(1,s::<R<Plan>>()),(1,s::<Plan>()),(1,s::<&Plan>()),(1,s::<R<X64>>()),(1,s::<X64>()),(1,s::<R<ResourceLedger>>()),(1,s::<ResourceLedger>()),(1,s::<&ResourceLedger>()),(1,s::<LedgerSnapshot>()),(1,s::<StageOutcome>()),(1,s::<R<StageOutcome>>())])}
+pub const fn h_worker()->Option<u64>{sum(&[(2,s::<u64>()),(15,s::<A>()),(3,s::<A8>()),(1,s::<Mode>()),(1,s::<&Plan>()),(1,s::<X64>()),(1,s::<&ResourceLedger>()),(1,s::<&State>()),(1,s::<Tok<'_>>()),(2,s::<R<()>>()),(1,s::<R<S>>()),(1,s::<S>()),(1,s::<&S>()),(1,s::<Domain<OriginalSourceKind>>()),(1,s::<&Domain<OriginalSourceKind>>()),(1,s::<R<VF>>()),(1,s::<VF>()),(1,s::<&VF>()),(1,s::<R<VP>>()),(1,s::<VP>()),(1,s::<&VP>()),(1,s::<R<EF>>()),(1,s::<EF>()),(1,s::<&EF>()),(1,s::<R<EP>>()),(1,s::<EP>()),(1,s::<&EP>()),(1,s::<R<VO>>()),(1,s::<VO>()),(1,s::<&VO>()),(1,s::<R<EO>>()),(1,s::<EO>()),(1,s::<&EO>()),(1,s::<R<EV>>()),(1,s::<EV>()),(1,s::<&EV>()),(1,s::<R<VE>>()),(1,s::<VE>()),(1,s::<&VE>()),(2,s::<R<Req>>()),(2,s::<Req>()),(2,s::<&Req>()),(1,s::<R<B64>>()),(1,s::<R<B8>>()),(4,s::<B64>()),(3,s::<B8>()),(3,s::<&mut B64>()),(3,s::<&mut B8>()),(1,s::<L64>()),(1,s::<&mut L64>()),(2,s::<usize>()),(1,s::<R<u64>>()),(1,s::<u64>()),(8,s::<Error>()),(1,s::<core::result::Result<F64,(Error,B64)>>()),(3,s::<F64>()),(1,s::<(Error,B64)>()),(1,s::<CR>()),(5,s::<C>()),(1,s::<(Error,F64)>()),(3,s::<PR>()),(5,s::<P>()),(3,s::<(Error,C)>()),(1,s::<Option<PendingCharge<'static>>>()),(1,s::<R<PendingCharge<'static>>>()),(2,s::<PendingCharge<'static>>()),(1,s::<FR>()),(1,s::<Obj>()),(1,s::<(Error,P)>())])}
+pub const fn h_query()->Option<u64>{sum(&[(2,s::<Error>()),(2,s::<R<u64>>()),(4,s::<u64>()),(1,s::<bool>()),(1,s::<Option<u64>>())])}
+pub const fn parent()->Option<u64>{sum(&[(1,h_outer()),(1,h_worker()),(1,h_query()),(1,super::cost::h_plan()),(1,super::cost::h_observe())])}
+pub const fn support()->Option<u64>{maximum(&[super::cost::support(),
+    sum(&[(1,s::<&State>()),(1,s::<&core::sync::atomic::AtomicBool>()),(1,s::<bool>()),(1,s::<core::sync::atomic::Ordering>()),(1,s::<()>() )]),
+    sum(&[(2,s::<&Mode>()),(1,s::<bool>())]),sum(&[(3,s::<u64>()),(1,s::<bool>())]),
+    sum(&[(1,s::<&[u64]>()),(1,s::<usize>()),(1,s::<Option<&u64>>()),(1,s::<Option<u64>>())])])}
+pub fn control_cost()->R<u64>{let size_error=Error::new(ErrorCode::RepresentationCapacityExceeded);
+    let mut numeric=const{parent()}.ok_or(size_error);let parent=numeric?;numeric=const{support()}.ok_or(size_error);let support=numeric?;
+    let mut child=support;let mut candidate;let mut larger;let checked;
+    numeric=cosmos_graph_ops::directed_renumbered_graph_operation_control_cost();candidate=numeric?;larger=candidate>child;if larger{child=candidate;}
+    checked=parent.checked_add(child);numeric=checked.ok_or(size_error);numeric}

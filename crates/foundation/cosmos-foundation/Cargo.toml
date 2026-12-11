@@ -1,0 +1,10 @@
+[package]
+name = "cosmos-foundation"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.99"
+license.workspace = true
+publish = false
+
+[lib]
+path = "src/lib.rs"

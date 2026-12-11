@@ -1,0 +1,17 @@
+[package]
+name = "cosmos-index"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.99"
+license.workspace = true
+publish = false
+
+[dependencies]
+cosmos-foundation = { path = "../cosmos-foundation" }
+cosmos-memory = { path = "../cosmos-memory" }
+
+[dev-dependencies]
+cosmos-runtime = { path = "../cosmos-runtime" }
+
+[lib]
+path = "src/lib.rs"

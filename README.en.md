@@ -1,0 +1,41 @@
+# COSMOS
+
+**Canonical Organization of Spatial Models, Operations and Structures**
+
+[简体中文](README.md) · English · [C SDK](include/cosmos/README.md) · [Architecture and specifications](docs/README.md)
+
+COSMOS is an exact planar geometry kernel for PCB, EDA, and CAM software. It represents board outlines, copper, traces, and holes using points, line segments, circular arcs, and closed regions. A versioned C ABI exposes the Rust kernel’s operations and results.
+
+> From Shape to Order, from Order to Space.
+
+## Geometry capabilities
+
+| Capability | Use |
+|---|---|
+| Point sets, curves, and regions | Construct planar objects and read their boundaries, holes, and connected components |
+| Set operations | Compute union, intersection, difference, and symmetric difference, including multi-region combinations and ordered material operations |
+| Spatial relations and measurement | Locate points, classify contact and intersection dimension, and compute distance, area, and projection onto a line |
+| Manufacturing constructions | Buffer traces, offset material, and compute Minkowski sums and constrained Delaunay meshes within their supported domains |
+
+When two copper regions share an edge, their ordinary intersection contains that edge and their regularized area intersection is empty. An intersection dimension query distinguishes point contact, edge contact, and area overlap. Applications can compare geometric measurements with their own process thresholds.
+
+## Precision and supported domains
+
+- The default length unit is one nanometre. Each operation defines its input domain, representable constructions, and output types.
+- Intermediate geometry preserves exact values and analytic circular arcs. Export to a manufacturing grid is explicit and follows a separate conversion contract.
+- Candidate construction and independent checking have separate responsibilities. Operations report invalid input, insufficient resources, and cancellation through their documented status values. See the [specifications](docs/README.md) and [public headers](include/cosmos/cosmos.h) for the operation contracts and implemented entry points.
+
+## Build and use the C SDK
+
+Use an x64 MSVC developer shell on Windows with PowerShell 7, the Windows SDK, and an MSVC Rust toolchain supporting Edition 2024. Run these commands from the repository root.
+
+```powershell
+cargo check --workspace --all-targets --locked --offline
+pwsh -NoProfile -File ./scripts/bridge/package.ps1
+```
+
+The SDK is written to `out/sdk/cosmos-c-v1-windows-x64/`. Include `<cosmos/cosmos.h>`, link `lib/cosmos.dll.lib`, and put `bin/cosmos.dll` alongside the executable. [C11 shared-edge example](include/cosmos/README.md) · [Build and verification](scripts/README.md) · [C ABI guide](crates/cosmos-ffi/README.md)
+
+## License
+
+COSMOS source code, SDK, and documentation are available under `MIT OR Apache-2.0`, at your option. Separately identified material follows its applicable terms. [MIT](LICENSE-MIT) · [Apache-2.0](LICENSE-APACHE)

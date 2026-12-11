@@ -1,0 +1,31 @@
+//! 新帧仅在 const 内求尺寸和线性和；不读取或复制既有私有费用公式。
+
+pub(super) const fn size<T>() -> Option<u64> {
+    let bytes = core::mem::size_of::<T>();
+    if usize::BITS > 64 && bytes > u64::MAX as usize { None } else { Some(bytes as u64) }
+}
+
+/// 任一未知先传播，包括0倍未知；每次乘加均受检。仅const，O(N)/O(1)。
+pub(super) const fn sum(terms: &[(u64, Option<u64>)]) -> Option<u64> {
+    let mut index = 0;
+    let mut total = 0_u64;
+    while index < terms.len() {
+        let value = match terms[index].1 { Some(value) => value, None => return None };
+        let term = match value.checked_mul(terms[index].0) { Some(value) => value, None => return None };
+        total = match total.checked_add(term) { Some(value) => value, None => return None };
+        index += 1;
+    }
+    Some(total)
+}
+
+/// 全部必需项先传播未知，再取串行峰值；N项O(N)/O(1)，仅const消费。
+pub(super) const fn maximum(terms: &[Option<u64>]) -> Option<u64> {
+    let mut at = 0;
+    let mut peak = 0;
+    while at < terms.len() {
+        let value = match terms[at] { Some(value) => value, None => return None };
+        if value > peak { peak = value; }
+        at += 1;
+    }
+    Some(peak)
+}

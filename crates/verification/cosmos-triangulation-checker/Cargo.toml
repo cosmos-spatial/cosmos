@@ -1,0 +1,17 @@
+[package]
+name = "cosmos-triangulation-checker"
+version = "0.1.0"
+edition = "2024"
+license.workspace = true
+publish = false
+
+[dependencies]
+cosmos-foundation = { path = "../../foundation/cosmos-foundation" }
+cosmos-memory = { path = "../../foundation/cosmos-memory" }
+cosmos-runtime = { path = "../../foundation/cosmos-runtime" }
+cosmos-pointset-checker = { path = "../cosmos-pointset-checker" }
+cosmos-intersection = { path = "../../geometry/cosmos-intersection" }
+cosmos-triangulation = { path = "../../geometry/cosmos-triangulation" }
+
+[dev-dependencies]
+cosmos-pointset = { path = "../../geometry/cosmos-pointset" }

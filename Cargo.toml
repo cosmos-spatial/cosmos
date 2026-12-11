@@ -1,0 +1,41 @@
+[workspace]
+members = [
+    "crates/cosmos-api",
+    "crates/cosmos-ffi",
+    "crates/foundation/cosmos-diagnostics",
+    "crates/foundation/cosmos-foundation",
+    "crates/foundation/cosmos-index",
+    "crates/foundation/cosmos-memory",
+    "crates/foundation/cosmos-runtime",
+    "crates/geometry/cosmos-intersection",
+    "crates/geometry/cosmos-pointset",
+    "crates/geometry/cosmos-region-boundary",
+    "crates/geometry/cosmos-triangulation",
+    "crates/numeric/cosmos-numeric",
+    "crates/numeric/cosmos-polynomial",
+    "crates/operations/cosmos-manufacturing",
+    "crates/topology/cosmos-graph-ops",
+    "crates/topology/cosmos-graph-producer",
+    "crates/topology/cosmos-graph-schema",
+    "crates/verification/cosmos-graph-checker",
+    "crates/verification/cosmos-pointset-checker",
+    "crates/verification/cosmos-region-boundary-checker",
+    "crates/verification/cosmos-support-checker",
+    "crates/verification/cosmos-triangulation-checker",
+]
+resolver = "3"
+
+[workspace.package]
+license = "MIT OR Apache-2.0"
+
+[workspace.metadata.cosmos]
+name = "COSMOS"
+abi = "include/cosmos/cosmos.h"
+
+[profile.dev]
+overflow-checks = true
+panic = "unwind"
+
+[profile.release]
+overflow-checks = true
+panic = "unwind"

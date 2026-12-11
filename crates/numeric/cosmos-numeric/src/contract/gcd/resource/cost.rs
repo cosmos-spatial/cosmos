@@ -1,0 +1,28 @@
+//! 普通双owner完整H/Q、标准三分接口TCB及十二来源；只在const求值。
+use core::cmp::Ordering;
+use cosmos_foundation::{CancellationState,CancellationToken,Error,Result,error_new_control_cost,cancellation_token_control_cost,checked_usize_to_u64_control_cost,checked_u64_binary_control_cost};
+use cosmos_memory::{BufferLayout,Building,LoanBuffer,LoanControlCosts,loan_control_costs,buffer_layout_allocation_bytes_control_cost,buffer_layout_for_capacity_control_cost,buffer_layout_capacity_control_cost,two_buffer_query_control_cost};
+use cosmos_runtime::{BudgetedBuffer,ResourceLedger,LedgerSnapshot};
+use crate::{NaturalRef,NaturalCapacity,natural_representation_control_cost,natural_gcd_control_cost};
+use crate::cost::{arithmetic::{frame,size},common,standard};
+use crate::contract::resource::cost as completion;
+use super::host::Out;
+pub(super) struct Inputs {
+pub(super) error:Option<u64>,pub(super) observe:Option<u64>,pub(super) len:Option<u64>,pub(super) numeric:Option<u64>,pub(super) gcd:Option<u64>,pub(super) loan:Option<LoanControlCosts>,
+pub(super) to_u64:Option<u64>,pub(super) binary:Option<u64>,pub(super) layout_new:Option<u64>,pub(super) layout_capacity:Option<u64>,pub(super) layout_allocation:Option<u64>,pub(super) query03b:Option<u64>,
+}
+pub(super) const fn inputs()->Inputs {Inputs {error:error_new_control_cost(),observe:common::observe(cancellation_token_control_cost(),error_new_control_cost()),len:standard::len_cost(),numeric:natural_representation_control_cost(),gcd:natural_gcd_control_cost(),loan:loan_control_costs::<u32>(),to_u64:checked_usize_to_u64_control_cost(),binary:checked_u64_binary_control_cost(),layout_new:buffer_layout_for_capacity_control_cost::<u32>(),layout_capacity:buffer_layout_capacity_control_cost::<u32>(),layout_allocation:buffer_layout_allocation_bytes_control_cost::<u32>(),query03b:two_buffer_query_control_cost()}}
+pub(super) const fn std_split()->Option<u64> {frame(&[(1,size::<&mut[u32]>()),(1,size::<usize>()),(1,size::<Option<(&mut[u32],&mut[u32])>>())],&[])}
+pub(super) const fn split(c:&[Option<u64>;4])->Option<u64> {frame(&[(7,size::<&mut[u32]>()),(1,size::<&NaturalCapacity>()),(4,size::<usize>()),(3,size::<bool>()),(2,size::<Option<(&mut[u32],&mut[u32])>>()),(2,size::<(&mut[u32],&mut[u32])>()),(1,size::<(&mut[u32],&mut[u32],&mut[u32])>()),(1,size::<Result<(&mut[u32],&mut[u32],&mut[u32])>>()),(1,size::<Error>())],c)}
+/// A仅是const计量组，不是运行期对象准备helper，也不抵扣父参数。
+pub(super) const fn owner_objects()->Option<u64> {frame(&[(1,size::<Result<BudgetedBuffer<'_,u32,Building>>>()),(1,size::<BudgetedBuffer<'_,u32,Building>>()),(1,size::<&mut BudgetedBuffer<'_,u32,Building>>()),(1,size::<LoanBuffer<'_,u32>>()),(1,size::<&BufferLayout<u32>>()),(2,size::<usize>()),(2,size::<&mut LoanBuffer<'_,u32>>()),(1,size::<&LoanBuffer<'_,u32>>()),(1,size::<Result<()>>()),(1,size::<bool>()),(1,size::<&mut[u32]>())],&[])}
+pub(super) const fn scratch(c:&[Option<u64>;7])->Option<u64> {frame(&[(1,size::<&ResourceLedger>()),(2,size::<&NaturalRef<'_>>()),(2,size::<&NaturalCapacity>()),(1,size::<&mut[u32]>()),(1,size::<BufferLayout<u32>>()),(1,size::<CancellationToken<'_>>()),(1,owner_objects()),(7,size::<&mut[u32]>()),(1,size::<Result<(&mut[u32],&mut[u32],&mut[u32])>>()),(1,size::<(&mut[u32],&mut[u32],&mut[u32])>()),(2,size::<Result<NaturalRef<'_>>>()),(1,size::<Error>())],c)}
+pub(super) const fn run(c:&[Option<u64>;9])->Option<u64> {frame(&[(1,size::<&ResourceLedger>()),(3,size::<&NaturalRef<'_>>()),(2,size::<&NaturalCapacity>()),(2,size::<BufferLayout<u32>>()),(1,size::<CancellationToken<'_>>()),(1,owner_objects()),(1,size::<&mut[u32]>()),(1,size::<Result<NaturalRef<'_>>>()),(1,size::<NaturalRef<'_>>()),(1,size::<&NaturalRef<'_>>()),(1,size::<LedgerSnapshot>()),(2,size::<u64>()),(1,size::<Option<u64>>()),(3,size::<bool>()),(2,size::<Result<Ordering>>()),(1,size::<Error>())],c)}
+pub(super) const fn round3(c:&[Option<u64>;14])->Option<u64> {frame(&[(3,size::<&[u32]>()),(1,size::<&CancellationState>()),(25,size::<u64>()),(1,size::<CancellationToken<'_>>()),(1,size::<Result<()>>()),(6,size::<usize>()),(1,size::<Option<u64>>()),(3,size::<Result<NaturalRef<'_>>>()),(3,size::<NaturalRef<'_>>()),(3,size::<&NaturalRef<'_>>()),(1,size::<Result<(NaturalCapacity,NaturalCapacity)>>()),(1,size::<(NaturalCapacity,NaturalCapacity)>()),(2,size::<NaturalCapacity>()),(2,size::<&NaturalCapacity>()),(1,size::<Result<BufferLayout<u32>>>()),(2,size::<BufferLayout<u32>>()),(2,size::<&BufferLayout<u32>>()),(1,size::<Result<u64>>()),(1,size::<bool>()),(1,size::<Result<ResourceLedger>>()),(1,size::<ResourceLedger>()),(1,size::<&ResourceLedger>()),(1,size::<Result<Ordering>>()),(1,size::<Out>()),(1,size::<Result<Out>>()),(1,size::<Error>())],c)}
+pub(super) const fn split_cost(l:&Inputs)->Option<u64> {split(&[l.numeric,l.len,std_split(),l.error])}
+pub(super) const fn scratch_cost(l:&Inputs)->Option<u64> {let loan=match &l.loan {Some(loan)=>loan,None=>return None};scratch(&[l.gcd,Some(loan.fill),Some(loan.mut_slice),Some(loan.len),l.layout_capacity,split_cost(l),l.error])}
+pub(super) const fn run_cost(l:&Inputs)->Option<u64> {let loan=match &l.loan {Some(loan)=>loan,None=>return None};run(&[scratch_cost(l),l.numeric,Some(loan.fill),Some(loan.mut_slice),Some(loan.len),l.layout_capacity,l.layout_allocation,l.binary,l.error])}
+pub(super) const fn compute(l:&Inputs)->Option<u64> {round3(&[completion::make_token(),l.observe,l.len,size::<usize>(),l.to_u64,l.binary,l.gcd,l.numeric,l.layout_new,l.layout_allocation,l.query03b,run_cost(l),completion::finish(completion::decide(l.observe)),l.error])}
+/// 十二来源整体严格成功、全部完整源码对象报价；E另加max(M+Loan,Krt)。
+/// 固定O(1)时间/空间，无申请或权限；只能const消费，不代机器栈。
+pub(super) const fn static_control()->Option<u64> {compute(&inputs())}

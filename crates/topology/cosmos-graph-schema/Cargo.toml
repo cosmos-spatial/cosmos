@@ -1,0 +1,18 @@
+[package]
+name = "cosmos-graph-schema"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.99"
+license.workspace = true
+publish = false
+
+[dependencies]
+cosmos-foundation = { path = "../../foundation/cosmos-foundation" }
+cosmos-index = { path = "../../foundation/cosmos-index" }
+cosmos-memory = { path = "../../foundation/cosmos-memory" }
+
+[dev-dependencies]
+cosmos-runtime = { path = "../../foundation/cosmos-runtime" }
+
+[lib]
+path = "src/lib.rs"

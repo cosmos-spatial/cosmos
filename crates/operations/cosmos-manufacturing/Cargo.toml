@@ -1,0 +1,11 @@
+[package]
+name = "cosmos-manufacturing"
+version = "0.1.0"
+edition = "2024"
+license.workspace = true
+publish = false
+
+[dependencies]
+cosmos-foundation = { path = "../../foundation/cosmos-foundation" }
+cosmos-memory = { path = "../../foundation/cosmos-memory" }
+cosmos-numeric = { path = "../../numeric/cosmos-numeric" }

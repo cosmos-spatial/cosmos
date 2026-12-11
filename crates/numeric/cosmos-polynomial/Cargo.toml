@@ -1,0 +1,10 @@
+[package]
+name = "cosmos-polynomial"
+version = "0.1.0"
+edition = "2024"
+license.workspace = true
+publish = false
+
+[dependencies]
+cosmos-foundation = { path = "../../foundation/cosmos-foundation" }
+cosmos-numeric = { path = "../cosmos-numeric" }
