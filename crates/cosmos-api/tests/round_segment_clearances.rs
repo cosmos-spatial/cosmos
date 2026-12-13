@@ -61,6 +61,20 @@ fn full_p0_and_u32_bounds_survive_index_order_and_outputs_own_their_rows() {
 }
 
 #[test]
+fn a_live_cancellation_state_is_charged_once_in_addition_to_the_token() {
+    let cancel = CancellationState::new();
+    let baseline = round_segment_clearances(&[], &[], 0).unwrap().cost();
+    let active = round_segment_clearances_with_cancel(&[], &[], 0, cancel.token()).unwrap().cost();
+    let bytes = cancel.token().borrowed_state_bytes() as u64;
+    assert_eq!(bytes, size_of::<CancellationState>() as u64);
+    assert!(bytes > 0);
+    assert_eq!(active.peak_controlled_bytes, baseline.peak_controlled_bytes + bytes);
+    assert_eq!(active.borrowed_bytes, 0);
+    assert_eq!(active.result_allocation_bytes, baseline.result_allocation_bytes);
+    assert_eq!(active.closed_box_pairs, 0);
+}
+
+#[test]
 fn cancelled_public_query_preserves_input_validation_stage() {
     let cancel = CancellationState::new();
     cancel.request_cancel();

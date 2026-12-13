@@ -1,5 +1,11 @@
 //! 旧线弧支撑的闭圆盘正缓冲。生产和检查共享已证明的矩形、扇区和端盘几何。
 mod draft;
+mod round;
+pub use round::publish_round_union;
+pub use round::{boolean_round_batches, intersect_round_batches_ordinary};
+pub use round::{PublishedRoundIntersectionTrace, RoundIntersectionCurve, RoundIntersectionPoint, trace_round_batches_intersection};
+pub use round::{PublishedRoundUnionTrace, RoundBoundarySpan, trace_published_round_union};
+pub use round::{PublishedRoundBooleanTrace, RoundBooleanSpan, RoundBoundarySources, trace_round_batches_boolean};
 mod verify;
 #[cfg(test)]
 mod tests;
@@ -92,11 +98,14 @@ fn radius(g:&mut Geometry<'_, '_>,twice_radius:u64,diameter:Value)->Result<[Valu
 }
 
 fn fixed_control(outer:u64)->Result<u64> {
-    let extra=size_of::<(
+    controls()?.checked_add(wire_control()).and_then(|n|n.checked_add(outer)).ok_or_else(capacity_error)
+}
+
+fn wire_control() -> u64 {
+    size_of::<(
         [draft::Draft<'_>;2], [draft::Parent;4], [super::geometry::Point;12],
         [super::generate::Fragment;8], [cosmos_intersection::FragmentInputLimbs<'_>;3],
         [Option<cosmos_numeric::RationalRef<'_,'_>>;4], [cosmos_runtime::BudgetedScratch<'_,u8>;4],
         [CancellationToken<'_>;4],[Result<PublishedAlgebraicRegion>;4],
-    )>() as u64;
-    controls()?.checked_add(extra).and_then(|n|n.checked_add(outer)).ok_or_else(capacity_error)
+    )>() as u64
 }

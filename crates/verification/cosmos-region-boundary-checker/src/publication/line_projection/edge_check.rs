@@ -61,6 +61,20 @@ pub(super) fn verify(
     Ok(())
 }
 
+/// 从原始点按加权根项的平方与交叉项恢复线性像，左右两端必须分别命中。
+pub(super) fn verify_point(
+    [x, y]: [Value<'_>; 2], claimed: [Value<'_>; 2], eq: &Equation<'_, '_>,
+    w: usize, work: &mut [u32], numbers: &mut Numbers<'_, '_>,
+) -> Result<()> {
+    let cancel = numbers.cancel;
+    let (x, y) = (numbers.scalar(x)?, numbers.scalar(y)?);
+    let (x, y) = (x.quadratic(numbers)?, y.quadratic(numbers)?);
+    let (values, work) = work.split_at_mut(FieldStorage::<2>::words([w; 2], 0)?);
+    let out = FieldStorage::from_buffer(values, [w; 2], 0)?.slots;
+    let s = image(PointInput { x: &x, y: &y }, eq.direction, out, work, w, cancel)?;
+    require(identical_value(claimed[0], s.input(), cancel)? && identical_value(claimed[1], s.input(), cancel)?)
+}
+
 fn verify_narrow(input: &FragmentInputLimbs<'_>, claimed: [Value<'_>; 2], [dx, dy]: [i128; 2]) -> Option<bool> {
     let point = |[x, y]: [Value<'_>; 2]| {
         (x.radical.is_none() && y.radical.is_none()).then_some([narrow::integer(x.center)?, narrow::integer(y.center)?])

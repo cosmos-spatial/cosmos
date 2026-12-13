@@ -1,4 +1,4 @@
-# 首发仓库只收录核心、C SDK 及其直接文档。新增顶层模块时显式登记。
+# 公开仓库收录核心、C SDK 及其直接文档。新增顶层模块时显式登记。
 # apps、job、第三方资料、历史档案和本地交接仍可在同一检出目录内使用。
 /*
 !/.editorconfig
@@ -6,6 +6,7 @@
 !/.gitignore
 !/Cargo.toml
 !/Cargo.lock
+!/CHANGELOG.md
 !/README.md
 !/README.en.md
 !/LICENSE
@@ -20,6 +21,10 @@
 /scripts/*
 !/scripts/README.md
 !/scripts/bridge/
+!/scripts/release/
+/scripts/release/*
+!/scripts/release/tag.ps1
+!/scripts/release/version.ps1
 !/specs/
 /specs/*
 !/specs/architecture/
@@ -27,6 +32,7 @@
 !/docs/
 /docs/*
 !/docs/README.md
+!/docs/平面几何能力与接口.md
 
 # 保留各 crate 内的测试、示例和编译所需夹具。排除嵌套生成物与本机配置。
 target/

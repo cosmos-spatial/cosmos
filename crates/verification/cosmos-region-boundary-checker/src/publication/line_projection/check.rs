@@ -17,11 +17,11 @@ pub(super) fn compare_indices(
     Ok(order.then_with(|| indices[0].cmp(&indices[1])))
 }
 
-/// @brief 独立核对同一冻结源及参数的真实投影。先逐原边核实其两端和弧内驻点。
-/// 用绑定原边的严格全序证明没有重复或遗漏，再逐份冻结区间检查连续覆盖及左右边界归属。
+/// @brief 独立核对同一冻结源及参数的真实投影。逐原边核实两端和弧内驻点，逐原点核实退化区间。
+/// 用绑定原项的严格全序证明没有重复或遗漏，再逐份冻结区间检查连续覆盖及左右边界归属。
 /// @pre 区间记录是本次冻结的实际可读载荷。原边目录、参数及中间精确字不可变。
 /// @post 不合法的端点、缺失片段、桥接空隙或额外孤点均拒签。
-/// @complexity 线性检查所选 E 条原边和 U 个区间，算术随实际分量位长；额外数值槽 O(K) 位。
+/// @complexity 线性检查所选 E 条原边、P 个点和 U 个区间，算术随实际分量位长；额外数值槽 O(K) 位。
 pub(super) fn output(
     source: Source<'_>, inputs: [RationalInputLimbs<'_>; 4], data: &Output<'_>,
     arena: &Arena<'_>, ranges: &[Range], order: &[usize], evaluator: &mut Evaluator<'_>, numbers: &mut Numbers<'_, '_>,
@@ -43,17 +43,26 @@ pub(super) fn output(
         FieldStorage::from_buffer(equation_words, [slots; 3], slots)?, cancel)?;
     require(ranges.len() == source.count() && order.len() == ranges.len())?;
     for (id, range) in ranges.iter().enumerate() {
-        let edge = source.edge(id, true, cancel)?;
+        observe(cancel)?;
         let [a, b] = range.0;
         let values = [arena.get(a)?, arena.get(b)?];
         let (w, work) = evaluator.workspace();
-        edge_check::verify(&edge, values, &equation, w, work, numbers)?;
+        if id < source.edge_count() {
+            let edge = source.edge(id, true, cancel)?;
+            edge_check::verify(&edge, values, &equation, w, work, numbers)?;
+        } else {
+            let points = source.points();
+            let mut words = [0; 2];
+            let xy = points.read(id - source.edge_count(), &mut words)?;
+            edge_check::verify_point(xy, values, &equation, w, work, numbers)?;
+        }
         for (key, proved) in range.0.into_iter().zip(values) {
             require(key.bounds == narrow::cached_bounds(proved))?;
         }
     }
     for pair in order.windows(2) {
-        // 原边序号平局规则保证全排列。读取实际幅值认证次序，不借生产排序包络。
+        observe(cancel)?;
+        // 原项序号平局规则保证全排列。读取实际幅值认证次序，不借生产排序包络。
         let left = ranges.get(pair[0]).ok_or_else(rejected)?;
         let right = ranges.get(pair[1]).ok_or_else(rejected)?;
         let order = numbers.cmp(arena.get(left.0[0])?, arena.get(right.0[0])?)?;

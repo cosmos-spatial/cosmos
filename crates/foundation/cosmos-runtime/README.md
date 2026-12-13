@@ -1,5 +1,7 @@
 # cosmos-runtime
 
+`PreparedResult::finish_four_for_return` 供完整普通交与其来源目录等四份已核载荷同时移交。必须使用同一账目，先归还其余暂存并观察提交前取消。任何一份的账目或费用不匹配时保留全部所有者和责任。成功时一次关闭并保留顺序，发布后各份可独立释放。额外固定控制按 `four_shared_results_control_cost` 计入，实际载荷和共享控制单独计量。
+
 `BudgetedScratch<T>` 将调用内 `TypedScratch<T>` 绑定实际同一账目。按完整布局锁定费用，再向固定 System 申请和结算。所有者字段先归还存储，费用责任字段再退账。归并、检查和清理共用该路径。区域交集消费它来持有精确重借描述、排列记录和其他短期专用列，外层负责登记固定控制与输入借用。
 
 RBF03F 新增 `resource_entry_static_control_cost::<T>() -> Option<u64>`，直接返回同一私有 `compute::<T>()`，不复制五项聚合或任何 Book/Cell/Loan 公式。原 `resource_entry_control_cost` 的完整运行期函数体、五条必需来源、Result 错误及各私有模块权限保持。新出口适用封闭 `u8/u32/u64`，任何非主导 None、尺寸转换或乘加溢出仍整体失败；是原完整家族上界，不是最小 query 帧或完整 E0。
@@ -73,16 +75,10 @@ BudgetedBuffer的私有字段严格先owner、后release；wrapper无自身Drop�
 
 整理的内部Layout形成由CLayout具名覆盖；`compact_control_cost`自身仍在调用前独立规划。当前Ccopy=480、CLayout=904，E03C=872+480+904=2256字节；所有类型/返回槽均实取布局，三种sealed元素的独立u128求和相符。len到u64的局部转换依赖唯一前缀len<=capacity及capacity来源于受检u64 Layout的保持证明，不能推广为一般usize可截断。动态峰值另计原完整容量+新完整容量，未将规划栈或平台共享费用称为零。
 
-`green-20261029-a`首次Memory Debug/Release各17项、Runtime各6项全通过，四项编译拒绝匹配E0505/E0505/E0599/E0597，同依赖正例编译运行0。测试中的下游panic由catch_unwind按预期捕获，账目回到E，不是开发失败。既有RBF03A参考模型及完整矩阵未重跑；其测试Vec不参与生产。独立CP4及正式完成状态由主线登记。
-
-RBF03C脚本 的B轮本项6+直接03B6在两配置通过，受影响RBF04只重跑两项资源组合并实得E04=3496（C04仍1752），没有固化旧832。两项compact生命周期/状态拒绝及同依赖正例成立。随后依据长度表示证明去除表外Option槽，仅重跑compact行为/成本两配置各6项通过；A轮成本oracle调用笔误的编译失败完整保留。正式完成等待主线与新独立CP4。
-
 RBF03D的try_prepare_shared只取完整控制块，原payload始终由同一ledger完整计费。预算/null失败连同完整Frozen返回；成功在无失败段complete控制费用并attach原payload。PreparedResult的owner字段先于ReleasePrepared，放弃、取消或下游unwind先完整释放载荷和控制，再消费仍持有的两笔Live。零payload没有payload责任，但始终有control责任和控制申请。
 
 finish_for_return只用于实际入口最后无失败返回段。crate内close_with_result显式核Open、P=0、control存在、两个具体ledger身份及受检U=E+payload_q+control_q等式；全部判断通过才take两Option，设ClosedWithResult。成功不release、不减U/H；记录保留最终历史量且拒绝后续lock/seal/再收口。随后UniqueShared无失败转SharedBuffer，无ledger、Workspace或cancel借用。完整检查与最终取消裁决仍由具体入口完成，资源收口自身不签发这些结论。
 
 共享固定规划为实际E03B+Cprepare+Cfinish+Cshare+Cquery。Cattach由Memory查询私有完整类型；第三份PreparedControl覆盖Runtime匹配绑定。CAS步进、只读查询及显式close的引用/切片/Option返回槽和两个Ordering参数按定义增量计入；私有类型不导出。当前实得872+1120+946+444+523=3905字节，Cattach96已含于Cprepare，Memory查询链507加Runtime引用16为Cquery523。独立u128公式在三种sealed元素上相符，并核受检加法/乘法溢出拒绝；动态payload+control、规划自身、真实栈/spill及平台共享成本仍另核，3905不代表完整栈或进程上限。
 
-RBF03D脚本 的green-20261030-a首次整体退出0：Debug/Release各Memory共享4、Runtime本项及直接03B/03C共21、旧ledger6通过。三组编译拒绝实为E0597/E0277/E0277，最终Shared的Send+Sync及跨ledger/线程正例编译运行0。日志中03B及PreparedResult的panic均由catch_unwind预期捕获；无开发性编译或测试失败。未重复隔离RED、04矩阵或压力测试，完整CP4与正式完成由主线另行登记。
-
-主线只读指出最小返回消费者的载荷Layout规划应在ledger建立前；已定点前移，green-return-20261030-a仅精确重跑该消费者Debug/Release各一项，均退出0。
+返回共享结果前，宿主先完成载荷布局规划，再建立资源账目。

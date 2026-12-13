@@ -1,3 +1,6 @@
+mod trace_kind;
+pub(crate) use trace_kind::TraceKind;
+
 use crate::{
     abi::Handle,
     allocations::{Allocations, CoveredAllocations, Ownership, Registration},
@@ -183,6 +186,65 @@ impl Context {
         Ok(handles)
     }
 
+    /// 按入口限定边界报告的类型，消耗一份报告，只移动既有代数区域。
+    /// 需要一个空闲槽，失败时报告仍然可读。与 take_parts 一样，移交不受取消影响。
+    /// 按固定数量的物理范围查表，复杂度另计现有登记桶的探测。
+    pub(crate) fn take_traced_region(&mut self, handle: Handle, control: u64, kind: TraceKind) -> Result<Handle> {
+        self.outer(0, control)?;
+        let parent = self.index(handle)?;
+        let slot = &self.slots[parent];
+        let report = slot.object.as_ref().ok_or(HANDLE)?;
+        if !kind.accepts(report) { return Err(HANDLE); }
+        if slot.bytes != 0 { return Err(INTERNAL); }
+        let target = self.free.ok_or(LIMIT)?;
+        let area = match report {
+            Object::CoverageTrace(t) => cosmos_api::bridge::coverage_region_ranges(t),
+            Object::MixedChainTrace(t) => cosmos_api::bridge::mixed_chain_region_ranges(t),
+            Object::RoundTrace(t) => cosmos_api::bridge::round_trace_region_ranges(t),
+            Object::RoundBooleanTrace(t) => cosmos_api::bridge::round_boolean_region_ranges(t),
+            _ => unreachable!(),
+        }.map_err(crate::status::kernel)?;
+        let mut ranges = [[0; 2]; crate::allocations::RANGES];
+        ranges[..area.len()].copy_from_slice(&area);
+        let registration = self.allocations.plan(ranges)?;
+        if registration.new_bytes != 0 { return Err(INTERNAL); }
+
+        // 到这里全部可失败检查已经结束。移动区域，实际销毁目录与切点，先保留
+        // 区域的物理登记，再撤销原登记，确保共享的区域从未被退账。
+        let area = match self.slots[parent].object.take() {
+            Some(Object::CoverageTrace(t)) => t.into_region(),
+            Some(Object::MixedChainTrace(t)) => t.into_region(),
+            Some(Object::RoundTrace(t)) => t.into_region(),
+            Some(Object::RoundBooleanTrace(t)) => t.into_region(),
+            _ => unreachable!(),
+        };
+        let result = self.store(target, Object::AlgebraicRegion(area), 0, registration);
+        self.retire(parent);
+        Ok(result)
+    }
+
+    /// 只交出同次签发的普通交。预检单槽及全部登记后再摘取，失败时保留原报告。
+    /// 固定数量的几何范围按现有登记桶定位，预取消不影响所有权移交。
+    pub(crate) fn take_round_intersection(&mut self, handle: Handle, control: u64) -> Result<Handle> {
+        self.outer(0, control)?;
+        let parent = self.index(handle)?;
+        let slot = &self.slots[parent];
+        let Some(Object::RoundIntersectionTrace(trace)) = &slot.object else { return Err(HANDLE); };
+        let target = self.free.ok_or(LIMIT)?;
+        let (ranges, directory) = cosmos_api::bridge::round_contact_storage(trace).map_err(crate::status::kernel)?;
+        if slot.bytes != directory { return Err(INTERNAL); }
+        let registration = self.allocations.plan(ranges)?;
+        if registration.new_bytes != 0 { return Err(INTERNAL); }
+
+        // into_intersection 销毁独占原号目录，普通交的物理范围无变化。
+        // 保留新登记后再退父槽，至此才减去目录实占。
+        let Some(Object::RoundIntersectionTrace(trace)) = self.slots[parent].object.take() else { unreachable!() };
+        let parts = crate::parts::Parts::AlgebraicIntersection(trace.into_intersection());
+        let result = self.store(target, Object::Parts(parts), 0, registration);
+        self.retire(parent);
+        Ok(result)
+    }
+
     pub(crate) fn get(&self, handle: Handle) -> Result<&Object> {
         self.slots[self.index(handle)?]
             .object
@@ -191,9 +253,10 @@ impl Context {
     }
 
     /// 批量准备保留完整驻留，覆盖量仅供内核复核后向执行账移交。覆盖量包括每个
-    /// 不同 Region 对象的内联值及物理载荷并集。
+    /// 不同区域槽的内联值及物理载荷并集。只有混合入口接受代数区域，
+/// 不同外扩和原料可指向同一登记申请，必须按登记号再去重。
     /// 以槽号和登记号分别去重，O(M) 时间及固定容量位表，M 为实际操作数出现次数。
-    pub(crate) fn region_batch_outer(&self, handles: impl Iterator<Item = Handle>, live: u64) -> Result<(u64, u64)> {
+    pub(crate) fn region_batch_outer<const MIXED: bool>(&self, handles: impl Iterator<Item = Handle>, live: u64) -> Result<(u64, u64)> {
         const SLOT_WORDS: usize = MAX_OBJECTS.div_ceil(64);
         let control = size_of::<([u64; SLOT_WORDS], CoveredAllocations, [usize; 12])>() as u64;
         self.outer(0, bounded(live, control)?)?;
@@ -204,7 +267,11 @@ impl Context {
             self.check_cancel()?;
             let index = self.index(handle)?;
             let slot = &self.slots[index];
-            let Some(object @ Object::Region(_)) = &slot.object else { return Err(HANDLE); };
+            let object = match &slot.object {
+                Some(item @ Object::Region(_)) => item,
+                Some(item @ Object::AlgebraicRegion(_)) if MIXED => item,
+                _ => return Err(HANDLE),
+            };
             let mask = 1 << (index % 64);
             let word = &mut slots[index / 64];
             if *word & mask == 0 {

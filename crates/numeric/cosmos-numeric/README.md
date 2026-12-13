@@ -77,7 +77,7 @@ R2/R3 为原始分子/分母或复用的根余量/阈值，R4～R7 复用既有 
 
 三父直接复用旧 frames，三个完整门槛保持旧 all_held、static_support 与完整 Loan 尺寸；七条直接来源包含真实 QM→QR、03F 与原查询共用 compute 的 Runtime 静态支持及 Base 原出口。门槛的已知数值不重复计费，任何未知或中间父子和溢出严格拒绝。旧业务查询、报价、所有权与权限保持。
 
-`preflight/contract/reference.rs` 按真实完整类型独立展开三父及 u128 组合；`projection.rs` 验证真实来源、十三未知位置、门槛与边界；`required_gate.rs` 将原 RED 夹具接到真实私有 project。入口为 `scripts/rbf-numeric-owning-preflight/run-contract.ps1`，只运行新窄组及旧 owning 完整费用直接参考。
+`preflight/contract/reference.rs` 按真实完整类型独立展开三父及 u128 组合；`projection.rs` 验证真实来源、十三未知位置、门槛与边界；`required_gate.rs` 验证私有 `project` 对错误输入的拒绝行为。
 
 ## RBF08H 非负gcd候选
 
@@ -103,9 +103,7 @@ Y 为零时以 X 结束，故 gcd(0,0)=0。最终复制到独立 G 并经唯一�
 
 普通三输入实际范围与独立state计B，两份完整布局计D；所有used、轮转及借用结束均不退D。十二宿主来源整体成功后才投影Loan字段。M2由旧 `two_buffer_control_cost` 加一份完整Loan尺寸，E=C+max(M2,Krt)，没有扩写Runtime的原前件。`run_scratch`真正归还存储后，外层核Open/P0/U=E+D_G并继续读取G；最后G归还退账，再沿既有唯一finish执行seal优先、原业务错保持、仅成功末取消。
 
-首次必要GREEN在Debug/Release各命中cost/behavior/steps/resource为3/3/3/4项，全部通过且无编译警告。Debug真实依赖build0、metadata正例0；三个负fixture四处目标分别为活G/两scratch/G与scratch的E0499，以及输入输出重叠E0502，均为准确primary span、退出1。没有失败、修复或重跑；首次RED未重跑。
-
-当前 Windows x64/MSVC 的 GCD 固定控制报价为 3,901 B。RBF08H 初验时九父 Q
+Windows x64/MSVC 下的 GCD 固定控制报价为 3,901 B。以下是早期布局测量示例，九父 Q
 按 bits/plan/check/copy_step/copy/prefix/remainder/work/public 为
 `[193,1097,479,550,703,724,2640,3105,3761]`，总 3,761 B。当时普通路径
 std_split/split/scratch/run/H_round/C 为 `[56,1196,4370,4942,1169,6111]`，
@@ -116,8 +114,6 @@ M 为 872，额外 Loan 为 24，M2/Runtime2 为 896，Krt 为 703，故普通 E
 该次所有正常及取消出口均为 Sealed，U 为相应 E，P 为 0。
 
 保守时间 O(K³)，工作区 O(K) 位。固定控制报价的范围为源码对象。
-RBF08H 主包
-08H 脚本说明
 
 ## RBF08F 精确乘法候选
 
@@ -137,13 +133,9 @@ RBF08H 主包
 
 普通 H_round3 包含 shortfall 及十八个局部 u64；阶段 H_round2 删 expected_count/pair_count。完整 Result/Option/引用/返回及互斥 Error 按已批三稿逐项列出，不按优化或 ABI 省略。Loan 七字段整体形成成功后才投影 fill/mut_slice/len；E=C+max(M,K)，查询自身另计。全部借用结束、owner 实际归还后退账，再直接沿既有 finish 的 seal 优先、业务错误保持、仅业务成功最后取消。阶段请求位于真实调用段之间，不冒单次生产栈内调度证据。
 
-依据见 RBF08F 任务包 及其三附件。源码对象费用不是机器栈、ABI/spill 或全进程平台成本证明。本候选仍待主线实际映射和新独立 CP4。
+源码对象费用只覆盖受控工作集，平台栈、ABI 和操作系统内部成本另计。
 
-本机必要 GREEN 四组在 Debug/Release 各3/3/3/6项通过；Debug 依赖 build0、metadata 正例0、借用负例 E0499/1 与 E0502/1。七父 Q 按 bits/plan/preflight/clear/step/finish/mul 为243/953/507/506/887/807/1375，总1375；普通 Q_run/H_round/C_static 为1800/969/2769，四阶段 Q_fill/Q_clear/Q_step/Q_finish/H_round2/C_static 为1113/1865/1994/2047/865/2912。实际 M=872、K=703、Runtime=872，故普通 E=3641、阶段 E=3784；均为当前真实类型布局观测，不冻结 ABI。
-
-首次 `initial` 只在版本门禁失败：.NET 异步拷贝返回的 VoidTaskResult 混入 PowerShell 返回流；原 rustc/Cargo 查询均0且版本正确，没有执行任何构建或测试。助手仅加 `$null` 抑制该返回值后，全部首次实际验证保存在 `out/validation/rbf-08f/green-20261101-a/initial/attempt-helper-output-fix`，原始失败保留。验证后仅删除两个阶段文件中未用 import，执行语义、H/Q 和测试保持，无重复矩阵。
-
-交还前另加强资源快照判别：业务已结束后，驱动将每个实际 `exit(E)` 直接对到独立普通/阶段 u128 参考及已批 Runtime 叶，避免外层误用两种静态费用却漏检。仅 resource 两配置各6项窄复验通过，保存在 `initial/attempt-resource-e-independent`；生产/H/Q 未变，未重其他组、metadata 或 RED。
+资源测试将实际 `exit(E)` 与普通路径和分阶段路径各自独立的 u128 参考值比较，防止混用两条路径的静态费用。
 
 ## RBF08E 精确左移候选
 
@@ -163,12 +155,6 @@ RBF08H 主包
 六父实际槽与完整定义对应：bits保留limbs/n/empty/bits/checked/required；plan保留requested/required/planned/capacity；preflight分别核bits_short/slots_short；step保留十二usize、三u32、七u64、十五bool和完整读写/进度引用；finish保留多位carry界、末写、规范前缀和准确位核；shl仅非零分解/转换shift，并共用next/carry/used/完成槽。完整Result/Option/引用/返回及互斥Error均由cost文件逐项列出，不按等宽、优化或ABI省略。
 
 普通外层十六u64为value_count/expected_count/element_bytes/state_bytes/total_count/array_bytes/borrowed/payload/static_control/e03b/entry/runtime_bound/control/fixed/limit/reserved；另有shift和shortfall参数。普通和阶段均保留完整H_round准备槽，两片/state互不重叠，B只计实际范围。三阶段实际P/H独立报价，初始化两fill/两read和before/after均256，主体复用同套进度引用和stepped，完成仅加finish_output/completed且意外Ok(_)不绑定N。最后取消两场景作用域独立，不跨下一业务保留Out/快照/state。真实BudgetedBuffer归还存储后才退账，再沿旧finish的seal优先/业务Err保持/仅成功最后取消。
-
-首次本机必要GREEN四组在Debug/Release各3/4/3/7项通过，一次metadata依赖build0/正例0、权限反例分别E0499/1及E0502/1。六父Q按bits/plan/preflight/step/finish/shl为209/953/355/672/824/1257，总1257；普通run/decide/finish/static为1682/197/461/2555，三阶段fill/step/finish及阶段static为1113/1826/1874/2747。真实Runtime包络872，故普通E3427、阶段E_phase3619独立核算。上述为当前真实类型布局观测，不冻结ABI。
-
-小例B13/D8、零B1/D4、257零前缀B1037/D1032、257源字B2061/D1032，普通峰值L依次3448/3432/5496/6520；阶段后两例峰值5688/6712。所有正常/取消业务结束后均Sealed/U=相应E/P0，短前缀不提前退D；缺1或D时预算拒绝H=B+E，D+1的new失败及超L受检减法失败不伪造快照。没有准备、编译或用例修复及重跑。
-
-必要入口见08E脚本说明，首次原始证据位于`out/validation/rbf-08e/green-20261101-a/initial`。当前候选尚待主线实际映射及全新独立CP4；源码对象费用不代机器栈或首轮后继验收。
 
 RBF08B/08C/08D 的共享精确数值 TCB：严格规范的自然数只读借用、准确位长、可取消三向比较、受检位容量及借用初始化输出的精确加减法。生产依赖仅为 `cosmos-foundation` 与 `cosmos-memory`；`cosmos-runtime` 只供 `cfg(test)` 的真实资源消费者使用。在 RBF08B/08C/08D 的历史时点尚无拥有大整数、商余/gcd/sqrtrem、有理或平方消费者，当时首轮数值线尚未整体完成。
 
@@ -195,15 +181,13 @@ RBF08B/08C/08D 的共享精确数值 TCB：严格规范的自然数只读借用�
 | `cost/subtraction.rs`、`subtraction_query.rs`、`subtraction_contract/` | 五父完整槽、旧来源复用及独立u128/未知传播验证 |
 | `contract/subtraction/` | 减法行为、步骤、普通真实owner及有独立费用的阶段驱动 |
 
-成本与算法的准确映射由主任务及三附件维护。生产 `natural_representation_control_cost` 为纯 const Option，覆盖完整构造/比较/容量及五访问器；每条链等于完整父槽加最深串行子链。互斥错误复用一个 Error 槽，循环复用槽；完整 Option/Result、具名引用和匹配值不按优化/ABI减计。任一必需 None，包括非主导 None/0×None，均使总报价未知。消费者须 const/inline const 求值；不报价运行调用报价函数的辅助帧。
+生产 `natural_representation_control_cost` 为纯 const Option，覆盖完整构造/比较/容量及五访问器；每条链等于完整父槽加最深串行子链。互斥错误复用一个 Error 槽，循环复用槽；完整 Option/Result、具名引用和匹配值不按优化/ABI减计。任一必需 None，包括非主导 None/0×None，均使总报价未知。消费者须 const/inline const 求值；不报价运行调用报价函数的辅助帧。
 
 新标准链实据为本机 Rust 1.99.1 的 `share/doc/rust/html/src/core/`：`slice/mod.rs.html` 原行116～118、572～576，`slice/index.rs.html` 179～189，`ptr/metadata.rs.html` 100～102，`num/uint_macros.rs.html` 153～155、`num/mod.rs.html` 1289～1294，`intrinsics/mod.rs.html` 938～962、1893、3242。len→metadata→ptr_metadata；get→usize SliceIndex::get→受检后 slice_get_unchecked；leading_zeros→ctlz。指针仅作 size_of 描述，COSMOS 没有新增裸指针执行或 unsafe；intrinsic/工具链为具名 TCB，此源码对象模型不替代机器栈、ABI/spill 或平台成本。
 
 完整宿主借两真实独立输入和独立 CancellationState，B 计实际两片与 state 一次。完整 Loan 费用组先整体成功，再投影；E=C_static+max(M03B32,K32)，D 为真实单左块完整容量，L=B+E+D/R=L−shortfall。复制全成功且 Loan.len 正确后才构造左视图。所有正常/错误/取消出口结束视图与 Loan，BudgetedBuffer 字段顺序先实际归还 System 再退账，因此 finish 前为 Open/U=E/P0。seal 成功保持业务 Err，只对成功业务做最后取消观察；seal 失败优先返回实际 IIV/真实可能 Open 的快照。无结果 owner、forget、第二动态块或全局账目。
 
-08C 的实现及证据如下，仍须主线实际映射及全新独立 CP4，不能用既有08B审查替代。
-
-本次实现的具名槽映射如下，作为任务附件 H 的源码定位，不另设规则。每个完整返回及共用错误槽仍由对应 `cost` 文件列出；下面只列父函数实际参数和保留量。
+下表列出各函数参数和具名保留量。完整返回及共用错误槽由相应的 `cost` 文件列出。
 
 | 实际路径 | 参数及具名保留量 |
 |---|---|
@@ -223,9 +207,7 @@ RBF08B/08C/08D 的共享精确数值 TCB：严格规范的自然数只读借用�
 
 `natural_round_trip` 的18个 u64 保留量依次为 left_count、right_count、element_bytes、state_bytes、left_bytes、right_bytes、array_bytes、borrowed、max_bits、payload、static_control、e03b、entry、runtime_bound、control、fixed、limit、reserved。显式 match 成功值对应接收变量，互斥错误使用同一 Error 槽；没有新增运行解包助手。
 
-首次本机 GREEN 中，两配置均核得完整 NaturalRef/NaturalCapacity 各24字节、其 Result 各32字节。observe/read/construct/step/compare/capacity 报价依次为92/253/515/486/632/793，五访问器为24/16/16/72/24，严格总报价793。宿主 copy_step/copy/run/decide/finish/C_static 依次为477/598/1274/197/461/2021；真实 M03B32=872、K32=703，故 E=2893。这些是当前真实类型布局的观测结果，不是固定 ABI 或额外数学位宽限制。
-
-原始证据位于 `out/validation/rbf-08b/green-20261101-a/initial`：四组 Debug/Release 分别3/4/2/8项通过；Debug真实依赖构建及metadata正例退出0，两个权限反例分别以1准确命中E0502/E0451。无准备、编译或测试修正。257最低差异完整宿主 B=2057、D=1028、E=2893、H=R=L=5978；空左仍真实规划D=4。正常结果均Sealed/U=E/P0；shortfall1真实拒绝的H=B+E，Pending故障保留Open/IIV后由驱动显式撤销再清理。机器栈及首轮后继数值消费者仍未由本次验证关闭。
+Windows x64 上观测到的完整 NaturalRef/NaturalCapacity 各24字节、其 Result 各32字节。observe/read/construct/step/compare/capacity 报价依次为92/253/515/486/632/793，五访问器为24/16/16/72/24，严格总报价793。宿主 copy_step/copy/run/decide/finish/C_static 依次为477/598/1274/197/461/2021；真实 M03B32=872、K32=703，故 E=2893。这些是当前真实类型布局的观测结果，不是固定 ABI 或额外数学位宽限制。
 
 ## RBF08C 精确加法候选
 
@@ -255,8 +237,6 @@ RBF08B/08C/08D 的共享精确数值 TCB：严格规范的自然数只读借用�
 
 首次 Debug/Release 新标准链报价依次32/153/185/24/65/24/32/96/226/282/322，七父Q依次177/953/323/293/683/809/1178，C_addition=1178。宿主Q_run/decide/finish/C_static=1603/197/461/2572，M03B32=872、K32=703。上述数字为真实类型布局观测，不冻结ABI。小例B17/D8/L3469，零例B1/D4/L3449，257字长进位B2065/D1032/L6541，均真实H=R=L、Sealed/U=E/P0；缺1时H=B+E、真实拒绝，new及受检减法失败不伪造快照。
 
-首次四新组每配置3/4/3/7项通过；一次metadata依赖build0/正例0，活结果冲突准确E0499/1、输入输出重叠准确E0502/1。没有准备、编译或测试修正/重跑。原始证据位于 `out/validation/rbf-08c/green-20261101-a/initial`，本候选尚待原定义实际映射及全新独立CP4。
-
 ## RBF08D 精确非负减法候选
 
 `natural_sub_capacity(left)`唯一使用`left.bit_len()`，包含零1，不加一。`sub_natural`依次执行入口取消、位许可/完整初始化长度预检、完整比较、分段借位和规范完成；负差为写前IIV，容量不足优先，已确认错误不被迟到取消覆盖。相等也核左值容量；33位`2^32−0`成功，`2^33−2^33`仍要求34位，33/64位相同取整槽不能互换许可。
@@ -279,8 +259,6 @@ RBF08B/08C/08D 的共享精确数值 TCB：严格规范的自然数只读借用�
 
 首次实测五父Q依次921/202/675/758/1152，C_subtraction=1152；普通Q_run/decide/finish/C_static=1577/197/461/2546。阶段Q_fill/Q_step/Q_finish/C_phase_static=1065/1618/1666/2635；Runtime包络872，故普通E=3418、E_phase=3507分别报价。257字例B=2057/D=1028，普通H=R=L=6503，阶段H=R=L=6592；差仅256字仍保留257字D直到释放。正常与取消出口均Sealed/U=相应E/P0；shortfall1真实H=B+E，负差真实申请/初始化后回收。上述数字只是当前类型布局观测，不冻结ABI或宣称机器栈验收。
 
-首次四组Debug/Release各3/4/3/8项通过，metadata依赖build0/正0、两个反例准确E0499/1及E0502/1。原始证据为`out/validation/rbf-08d/green-20261101-a/initial`。首次通过后自核发现最终取消驱动两场景作用域可能多保留前一快照，已明确分隔，仅resource组两配置各8项窄复验通过，保存在`initial/phase-lifetime-recheck`，没有重RED/metadata/其他组。首次准备文件写入缺目录的失败及修复另在验证目录如实记录。候选等待原定义实际映射和新完整CP4，不表示首轮整体完成。
-
 ## RBF08G 非负自然数精确商余候选
 
 仅新增 natural_div_rem_capacity、div_rem_natural、natural_division_control_cost 三个公开入口；现有规范表示与旧算术保持各自合同。div_rem_capacity 负责唯一位界和完整写前许可；div_rem_clear/shift/compare/sub/remainder/quotient 分别负责有界清零、R原地移位、规范前缀比较、完整借位、余数位轮和降序商位；div_rem_work 共用可选商核心，div_rem_finish 只在工作完成后构造规范值，div_rem 共同交付两个输出。
@@ -290,8 +268,6 @@ RBF08B/08C/08D 的共享精确数值 TCB：严格规范的自然数只读借用�
 cost/division.rs 逐父列全十四H，division_query 复用旧十四来源并直接取已有ceil与u64到usize两来源；strict None、0×None和受检乘加保持。独立参考重新按实际参数/局部/完整返回构造u128，不取新生产报价作为expected。源码对象模型只供const消费，不代表机器栈、ABI、spill或全进程费用。
 
 contract/division/resource 使用一个真实BudgetedBuffer及一个Loan，全容量MAX初始化后标准split_at_mut_checked分成完整Q/R两片；不调用Memory::split_window。标准二分完整Option/tuple、十二宿主来源、完整Loan支持、普通四片/阶段两片和独立state的B、完整owner的D、普通/七阶段的E均进入报价。返回或错误前结束视图/片/Loan，owner真实归还后退账，再由既有唯一finish执行seal及只覆盖业务成功的末取消。阶段驱动不是完整核心任意指令间的回调注入。
-
-当前候选验证入口为 scripts/rbf-08g/run-green.ps1；既有隔离RED不重跑。实际执行结果及证据见该目录README，最终仍需主线实际映射与新的独立CP4。
 
 ## RBF08I 整数平方根余量候选
 
@@ -303,9 +279,7 @@ contract/division/resource 使用一个真实BudgetedBuffer及一个Loan，全�
 
 `contract/square_root/resource`以完整SR同输出owner、C独立owner建立真实宿主。两块均完整初始化，输出标准受检二分；取C时仅输出Loan，双Loan业务段只含Loan/numeric，C Loan结束并真实释放退账后才snapshot核Open/P0/U=E+Dout，随后仍消费两个输出。输出最后真实归还后唯一旧finish维持seal优先、原错保持及成功末取消。十二宿主来源及两完整Loan对象均计，E为完整宿主价加原max(M,K)；不将原M冒称任意双Loan段总价。
 
-八个真实取消父对应fill/clear/threshold/shift2/compare/sub/root_shift/finish，五seed由真实核心推进至合法中间状态，513字输入及257字工作域来自准确数学构造。验证入口为 `scripts/rbf-08i/run-green.ps1`，仅四能力组两配置和有限Debug metadata；实际结果见脚本README及原始证据，候选等待主线实际映射与新独立终审。
-
-2026-11-01首次四组两配置各3/3/3/4项通过，metadata依赖build0/正例0及六个准确借用/owner目标均成立，驱动0。独立阶段参考删除一处未使用局部后，仅resource两配置各4项窄复验通过且无告警；未重其它组、metadata、RED或旧矩阵。C_sqrt=2572、普通/阶段C为5148/5353、M872/K703，E=6020/6225；实值及原始输出在 `out/validation/rbf-08i/green-20261101-a/{initial,attempt-1}`，不作为ABI或机器栈证明。
+八个真实取消父对应fill/clear/threshold/shift2/compare/sub/root_shift/finish，五seed由真实核心推进至合法中间状态，513字输入及257字工作域来自准确数学构造。
 
 ## RBF08J 有符号整数借用桥接候选
 
@@ -315,9 +289,7 @@ contract/division/resource 使用一个真实BudgetedBuffer及一个Loan，全�
 
 `cost/integer.rs` 对应四父全部参数、局部、完整返回及互斥 Error 槽，包括工厂 magnitude_view、比较完整 signs 元组及 magnitude_order/order。`integer_query` 以六个实际来源严格组合四父及完整旧 natural_representation_control_cost，不删除非主导容量来源；只供 const/inline const 消费，不代表机器栈或 ABI。D_new=0 仍须由真实消费者计入输入 backing 和控制峰值，本桥接不另造申请释放宿主。
 
-必要验证入口为 `scripts/rbf-08j/run-green.ps1`，仅行为与费用两组 Debug/Release，以及先正例后 E0451/E0502/E0515 的 Debug metadata。独立 u128 参考按实际四父重建，旧链复用既有独立模型；完整旧 ceil 未知继续传播。实际结果执行后记录于脚本 README，候选仍待主线实际映射核证与新的独立 CP4。
-
-2026-11-01首次费用/行为两配置各3/4项通过，metadata依赖构建与正例0、三个准确primary目标E0451/E0502/E0515均退出1，驱动实际0，无告警、修复或重跑。四父H为9/16/180/143，Q为9/16/272/775，完整旧支持793仍支配总793；六来源未知和旧ceil未知均严格传播。证据为 `out/validation/rbf-08j/green-20261101-a/initial`，数值仅为当前类型布局观测，不冻结ABI或机器栈。
+独立 u128 参考按实际四父重建。所有来源均须已知，完整旧上界未知时继续传播未知。
 
 ## RBF08K 有理规范化候选
 
@@ -325,13 +297,7 @@ contract/division/resource 使用一个真实BudgetedBuffer及一个Loan，全�
 
 七父完整 H/Q、十三来源和严格未知/溢出在 `cost/rational_normalization*`；独立 u128 参考按参数、局部与完整返回重建。`contract/rational/resource` 普通双 owner/Loan 宿主真正释放 G/XYZ 后核 Open/P0/U=E+Dout，再读取双商，最终释放输出后通过旧 finish 保留 seal 优先、原错及成功末取消。四片或两片输入与 state 的 B、两完整动态块 D、十四宿主来源及 max(M+额外 Loan,Krt) 完整计入。五阶段只证明真实接缝，不冒称完整规范化栈内取消注入。
 
-必要验证入口为 `scripts/rbf-08k/run-green.ps1`，仅本包四组两配置及八个准确 metadata，既有隔离 RED 和旧矩阵不重跑。本包不交付最终独立拥有有理数、机器栈、比较或平方能力。
-
-2026-11-01首次四组Debug/Release各2/4/2/4项通过，8metadata先正例0，再准确E0451/E0499/E0502/E0515拒绝1，外驱29456实际0，无告警、失败、修复或重跑。独立u128吻合规范化C=4640、普通/阶段C=7932/7580、Runtime2=max(872+24,703)=896，E=8828/8476；真实双owner预算峰值、临时先释放后读取、五阶段及错误优先均成立。原始证据为 `out/validation/rbf-08k/green-20261101-a/initial`；当前布局实值不代ABI、机器栈或最终有理拥有交付。
-
-TG1有限整改纠正初始取消验证的判别缺口：fill/after_gcd/after_numerator/after_denominator受测调用意外Ok改IIV，真实Err保持；旧finish保留IIV，使原Cancelled断言能够拒绝意外成功。生产、finish、完整H/Q及初始证据保持，仅新attempt-1复验resource两配置；初始最终Cancelled观测不再被解释为已独立排除了受测调用意外Ok。
-
-2026-11-01 10:48，attempt-1实际仅resource Debug/Release各四项通过，无告警或运行失败；外驱28036真实0、无超时，参数记录确认 `[resource]` 与 `[debug,release]`。普通/阶段C及E保持7932/7580、8828/8476，四分支实际差异与源码判别链保存在该attempt目录。
+取消测试分别观察填充、最大公因子计算、分子和分母归约。受测调用意外成功时诊断为内部不变量错误，原始错误保持，防止最后一次取消检查掩盖漏检。
 
 ## RBF08L 有理精确比较候选
 
@@ -339,17 +305,11 @@ TG1有限整改纠正初始取消验证的判别缺口：fill/after_gcd/after_nu
 
 `cost/rational_comparison*` 列四父完整 H/Q 及五个必需完整来源；规范化家族报价仅作为访问器保守上界。独立 u128 验证完整 Result/tuple/绑定、非主导未知及受检乘加。`contract/rational_comparison/resource` 的固定夹具在规范化借出前记录四个真实 backing 长度，一个 owner/Loan 容纳完整 P/Q；MAX 初始化、受检二分、真实释放后退账与唯一 finish 均纳入十二来源及完整宿主报价。该宿主不覆盖前置规范化全过程，也不代最终数值 owning 或机器栈验收。
 
-必要入口为 08L 脚本说明：仅三组有限 Debug/Release、同依赖正例和两个重叠拒绝 metadata；保留已成立隔离 RED，不重旧算术矩阵。本候选仍待主线实际映射及新的独立完整 CP4。
-
-2026-11-01 11:08 首次 `initial`：三组 Debug/Release 分别各 2/5/4 项通过，无告警；metadata 依赖构建与正例 0，两重叠第 19 行准确 E0499/1。独立 u128 四父 H 为 `[296,224,320,311]`，Q 为 `[4936,4864,1695,5175]`，五来源 `[793,793,4640,1375,92]`，总 5175；普通宿主 `[std_split,split,run,H_round,C]` 为 `[56,1059,5688,1041,6729]`，Runtime 包络 872，E=7601。外驱 27700 真实退出 0，无失败、修复或重跑；原始证据位于 `out/validation/rbf-08l/green-20261101-a/initial`。这些是当前布局观测，不代 ABI、机器栈或完整 CP4。
-
 ## RBF08M 规范有理完全平方候选
 
 square_classification.rs 只定义 Square/NonSquare；rational_square_capacity.rs 复用既有整数平方根逐槽最大需求并完整写前预检；rational_square.rs 组合两次整数平方根余量并返回不借任何参数的分类。生产只接受真实规范 RationalRef，不提供原始 pair 或有理根旁路。
 
 cost/rational_square*.rs 维护五父十一来源及严格未知传播；对应独立 contract 在 cost/rational_square_contract。contract/rational_square 下 behavior 负责真实规范化集成、独立数学参考、容量保持；resource 的 host/run/split/finish 分别负责固定输入计量、真实单 owner 执行、受检三分和原错保持，phase 文件负责三个必要取消接缝及独立费用。
-
-本项验证入口为 scripts/rbf-08m/run-contract.ps1，三组 Debug/Release 与有限公开 metadata；完整规范化资源前阶段、owning 有理、诊断及机器栈不由此标量消费者替代。生产候选仍待主线核证和本项独立审查，不据此声明本包或首轮完成。
 
 ## RBF08N 独立有理拥有候选
 
@@ -359,18 +319,13 @@ cost/rational_square*.rs 维护五父十一来源及严格未知传播；对应�
 
 K 的二/四分区只有 `rational_workspace.rs` 一个生产函数体；旧测试仅受控导入。M 的三区分区只在 cfg(test) 的 `contract/numeric_partitions.rs` 共用原体，保留较长 threshold 尾段接纳；旧费用、参考、finish 权限与筛选保持，L 原二分不迁移。
 
-必要 Debug/Release、独立 u128 费用、阶段恢复/取消、真实输入销毁与 clone 末释放、最小算术集成及有限 metadata 已执行；首次编译和两次 overlay 准备失败均保留原始证据，实际过程见脚本说明。C_O=18761，创建/读取/集成 E=46394/27187/24810，仅为当前工具链布局观测。原定义实际映射与新独立完整 CP4 继续待，已成立 RED 未重跑；诊断/E0、机器栈和首轮整体收口分别验收。
+## i128 输入适配
 
-两路完整审查的三项费用覆盖整改已落地：新成功拆解去第三具名值，复制取消复用已有分子长度，标量 finish 共用唯一快照/tuple；费用公式、独立参考、API/权限与旧分区不改。
-
-上段待审描述保留整改交付时点；最终诊断/E0及机器栈继续后继验收。
-# i128 输入适配候选
-
-`rational::owning::create::input` 私有承载零分母检查与固定 i128 借用适配；`owning.rs`、`create.rs` 只登记模块，尚无最终创建 API。完整 i128 域通过受界加一/取负/转型/加一形成精确幅值，包括 MIN 的 2^127。四个初始化槽全部覆写后取受检前缀，再依次调用真实 Natural/Integer 严格工厂，成功只借数组；失败不交付半值，预取消不写数组。
+`rational::owning::create::input` 私有承载零分母检查与固定 i128 借用适配。公开创建入口见下文。完整 i128 域通过受界加一/取负/转型/加一形成精确幅值，包括 MIN 的 2^127。四个初始化槽全部覆写后取受检前缀，再依次调用真实 Natural/Integer 严格工厂，成功只借数组；失败不交付半值，预取消不写数组。
 
 分母检查先观察取消；原始零分母为 `ContractMismatch/Some(InputValidation)/None`，非零负分母保留原号，底层工厂 IIV 合同保持。固定四字段为 O(1)，无申请、unsafe 或单独取消参数；结果存活时数组不可覆写。
 
-`cost/i128_input.rs` 列四父完整 H；`i128_input_query.rs` 复用完整旧自然数/整数支持和六条实际子来源，八来源及所有父子和严格传播未知或溢出，仅导出 crate 内 const 支持。`cost/integer_contract/i128_input` 按参数/局部/完整返回独立 u128 重建，并读取既有旧能力独立参考；`input/contract` 验证完整输入域边界、dirty 尾、真实工厂接缝、零分母及同一 MIN 目标。入口 `scripts/rbf-numeric-i128-input/run-contract.ps1` 只执行新窄组与三项真实源码借用 metadata，旧 RED 保留。完整 E0、预算、诊断、最终发布与机器栈另行验收，本候选待实际映射和新完整 CP4。
+`cost/i128_input.rs` 列四父完整 H；`i128_input_query.rs` 复用完整旧自然数/整数支持和六条实际子来源，八来源及所有父子和严格传播未知或溢出，仅导出 crate 内 const 支持。`cost/integer_contract/i128_input` 按参数/局部/完整返回独立 u128 重建，并读取既有旧能力独立参考；`input/contract` 验证完整输入域边界、dirty 尾、真实工厂接缝、零分母及同一 MIN 目标。
 
 ## 有限根式求值与指定二次域主根
 
@@ -395,12 +350,10 @@ K 的二/四分区只有 `rational_workspace.rs` 一个生产函数体；旧测�
 依赖相关根。真实判号和判零均调用 `multiradical_sign`。每次只访问有效掩码，
 工作与输出区由调用方初始化并独占，短槽及取消沿现有错误传播。
 
-## 固定 i128 域的最终创建入口候选
+## 固定 i128 域的有理数创建入口
 
 `create_rational_from_i128` 及 `create_rational_from_i128_with_cancellation` 共用私有create编排，接收两个完整i128标量，不要求业务传入limb、预算或ledger。内部以精确值转换并复用08N，先观察取消，再拒原始零分母；MIN/-1可得到正2^127。成功值独立拥有，不借调用内数组、取消状态或账目。计算不经过浮点或网格吸附；制造输出的显式网格舍入属于后继独立能力。
 
 `create/{api,run,preflight,resources,types,facts,transfer,termination,cost}` 分别承担公开包装、单次编排、账前输入、真实规划、值型事实、有限投影、拥有转移、终止和费用。原 `input` 四父与08N保持单一来源；P17返回前结束source描述，P18失败消费完整恢复owner后才进入一次seal/snapshot/report。正常取消由共享机制静默，真实seal错误优先但保留原错，成功发布后只移动和返回。Diagnostics是正常生产依赖；测试观察仅cfg(test)，不替换reporter。
 
 静态门禁使用自由unit常量、匿名锚点及P03引用；22新H与15真实来源唯一const合成，P15运行期只查询真实owning业务报价。当前工具链观测HΣ=14813、K=8527、E0=23340、E=33574；这些是受控源码对象费用，机器栈另核。
-
-实际过程见本包脚本说明：首次Debug测试断言编译失败已保留；仅修新测试枚举匹配后，Debug/Release各10新语义目标、最小metadata及两配置两个真实终止场景通过。保护的Diagnostics两项告警、新预算字段dynamic_peak未读及复用验证辅助告警均保留。本候选仍待源码实际映射、集中机器栈和完整独立终审，上文“尚无最终API”描述的是输入子包交付时点。

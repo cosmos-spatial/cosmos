@@ -17,7 +17,7 @@ pub(super) fn to_edge(search: &mut Search<'_, '_>, p: Point, edge: Edge, flipped
     Ok(())
 }
 
-pub(super) fn perpendicular(w: &mut Arena<'_, '_>, p: Point, [a, b, c]: [Scalar; 3]) -> Result<(Point, Scalar)> {
+pub(in crate::algebraic::general::metric) fn perpendicular(w: &mut Arena<'_, '_>, p: Point, [a, b, c]: [Scalar; 3]) -> Result<(Point, Scalar)> {
     let normal = [a, b];
     let nn = feature::norm(w, normal)?;
     let k = dot(w, normal, p)?.sub(w, c)?;
@@ -27,7 +27,7 @@ pub(super) fn perpendicular(w: &mut Arena<'_, '_>, p: Point, [a, b, c]: [Scalar;
     Ok((foot, k.mul(w, t)?))
 }
 
-fn radial(w: &mut Arena<'_, '_>, p: Point, center: Point, radius: Scalar) -> Result<Option<(Point, Scalar)>> {
+pub(in crate::algebraic::general::metric) fn radial(w: &mut Arena<'_, '_>, p: Point, center: Point, radius: Scalar) -> Result<Option<(Point, Scalar)>> {
     let u = feature::difference(w, p, center)?;
     let uu = feature::norm(w, u)?;
     if uu.sign(w)? == Equal { return Ok(None); }

@@ -37,7 +37,6 @@ observe/to_u64及scalar支持；没有复制旧私有费用、开放新投影或
 五H与宿主使用独立u128逐槽核对，实际const聚合覆盖未知、非主导未知、0×None和
 受检乘加溢出；最后checked_add/ok_or故障只称叶表达式验证，固定真实query的整体
 不可达Err留静态映射审查。费用不等同机器栈/ABI/spill或OS/CRT内部共享成本。
-入口与首次证据见 `scripts/rbf-07b/README.md`；当前候选待独立实际映射及全新CP4。
 
 ## RBF06B 稳定有向图 CSR
 
@@ -65,9 +64,9 @@ observe/to_u64及scalar支持；没有复制旧私有费用、开放新投影或
 
 单 owner 宿主先按两条实际独立输入计 B，唯一 Layout 计完整载荷 D，`E=Hout+Hrun+Hdrop+max(E03B,C03E,C06B,HOST_K,HOST_Q)`。helper 先建立真实 Source，再取得 owner/loan、构造，结束全部写借用后 freeze；成功 Frozen 直接析构，失败完整原 owner 显式 drop。外层保留业务 Result，无条件在 helper 回收后 seal，返回封账快照；不读取 Frozen，不 prepare_shared 或 finish。底层 E03B 的冗余容量槽不转借给本项父帧。
 
-费用是受控工作集的字节上界，标准基础操作采用已批准完整接口 TCB；不是 ABI/spill、标准库或平台完整机器栈、OS/CRT 共享内部成本的证明。测试断言/打印/夹具分配位于验证驱动，未伪装成受控生产宿主。执行入口、首次失败及原始证据见 `scripts/rbf-06b/README.md`。
+费用是受控工作集的字节上界，标准基础操作采用已批准完整接口 TCB；不是 ABI/spill、标准库或平台完整机器栈、OS/CRT 共享内部成本的证明。测试断言/打印/夹具分配位于验证驱动，未伪装成受控生产宿主。
 
-首次必要 Debug/Release 均通过，无非预期失败或编译警告。实际 A=1230、G=1289、K=383，C06B=2519；Hbuild=505、Hcopy_loop=145、Hcopy_step=492、Hprefix_step=260、Hreverse_step=364、Hrestore_step=237、Hquery=145。宿主 Hout=817、Hrun=776、Hdrop=56，HOST_PARENT=1649、HOST_K=640、HOST_Q=436，E=4168；主例 B=96、D=216、H=4480，实际释放后 seal，P=0、U=E 且峰值保持。未知/溢出、源错、提前取消、真实预算拒绝及四阶段取得后取消均按重要用例通过。
+实际 A=1230、G=1289、K=383，C06B=2519；Hbuild=505、Hcopy_loop=145、Hcopy_step=492、Hprefix_step=260、Hreverse_step=364、Hrestore_step=237、Hquery=145。宿主 Hout=817、Hrun=776、Hdrop=56，HOST_PARENT=1649、HOST_K=640、HOST_Q=436，E=4168；主例 B=96、D=216、H=4480，实际释放后 seal，P=0、U=E 且峰值保持。
 
 256项边界用例的首 step 已返回 complete；测试随后主动发起的新 step 仍先观察取消，这不是完整 loop 追加迟到轮询。257项用例则在首步后未完成，取消保留真实 cursor/sum、复制前缀、反向已写后缀或恢复中的混合 offsets，均不 freeze。一次 metadata 借用反例以唯一 E0505 阻止活跃写视图期间冻结，同依赖借用结束正例退出0；实际冻结/销毁由资源宿主另行执行。
 
@@ -89,7 +88,7 @@ RBF09C：`src/u64_columns/build.rs`核真实双map及四旧view，六容量全�
 
 `endpoint_columns/cost/` 为 build/step/item/query 四完整父全和，加 Schema G、V.check_domains/to_new 与 E.check_domains/to_old，以及 Loan64 len/capacity/truncate/append 串行峰值。先完整取得两个 read 记录及七字段 Loan 来源，未选字段未知同样拒绝；V.to_old 没有生产消费者，未增加其依赖。所有支持和父尺寸只在 const 求值，未知、零倍未知及加乘溢出均严格传播。费用是受控工作集控制上界，外层 owner、动态块、输入及机器栈另核。
 
-消费者为 GraphOps 的 cfg(test) 五 owner 宿主。行为/step/独立 u128 费用及 metadata 由 `scripts/rbf-09f/run-green.ps1` 分组执行；实际运行与独立审批以 RBF09F 任务包为准。
+`cosmos-graph-ops` 中的测试宿主使用五个拥有者，覆盖行为、步进与控制费用。
 
 ## RBF07F 完整块复制
 
@@ -107,4 +106,4 @@ K 仅需 Sized；返回 Option<u64> 必须在 const/inline const 中消费。任
 
 既有根 `cost/preflight.rs` 保持原树 J06B 路径，并追加本图五查询 P；四组件只重导出原 query H。原树 contract 正文原样迁入 `cost/preflight_contract.rs`，原名称/断言保持，再追加本图独立参考。
 
-上述支持只返回必须在 const/inline const 消费的受控源码控制对象字节包络；未知/受检溢出拒绝，原业务查询、完整来源门槛、布局及签发权限保持。消费者运行期父、输入借用、机器栈和平台内部成本另计。相关有限独立参考与权限证据由 scripts/rbf-graph-preflight 入口执行，不等同最终图 E0 或业务验收。
+上述支持只返回必须在 const/inline const 消费的受控源码控制对象字节包络；未知/受检溢出拒绝，原业务查询、完整来源门槛、布局及签发权限保持。消费者运行期父、输入借用、机器栈和平台内部成本另计。

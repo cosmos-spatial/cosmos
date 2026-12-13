@@ -2,6 +2,8 @@
 mod industrial;
 mod mesh;
 mod network;
+mod round_union;
+mod round_trace;
 
 use super::{CONTROL, Opaque, span, query::{capacity_bytes, check_spans, reserve}};
 use crate::{abi::MAX_GRID_BATCH, context::Context, status::{LIMIT, RANGE, Result}};

@@ -31,6 +31,48 @@ impl Region {
     }
 }
 
+impl crate::AlgebraicRegion {
+    /// 有证面积和全边界总长。孔从面积扣除，孔壁计入长度。空区域二者均为精确零。
+    /// 直接按真实代数端点和解析弧积分，单位分别为 nm² 和 nm，绝对宽度各至多 2^-width_bits。
+    pub fn measure(&self, width_bits: u32) -> Result<RegionMeasure> {
+        self.measure_with_cancel(width_bits, CancellationToken::empty())
+    }
+
+    /// 自持区间可在源释放后读取。取消、预算、容量或核验失败均无部分结果。
+    pub fn measure_with_cancel(&self, width_bits: u32, cancel: CancellationToken<'_>) -> Result<RegionMeasure> {
+        self.measure_with_cost(width_bits, cancel).map(|(value, _)| value)
+    }
+
+    /// 同时给出受控峰值和精度轮数。逐片积分，未走整圆合算，合算次数为零。
+    pub fn measure_with_cost(&self, width_bits: u32, cancel: CancellationToken<'_>) -> Result<(RegionMeasure, MeasureCost)> {
+        cosmos_region_boundary_checker::measure_algebraic_region(
+            &self.0, width_bits, cancel, control::<Self, RegionMeasure>(),
+        )
+    }
+}
+
+impl crate::ErosionCurves {
+    /// 度量内缩余曲或交集接触曲段的支撑总长，单位 nm，绝对宽度至多 2^-width_bits。
+    /// 共用端点不增加长度。空曲段集返回精确零。
+    pub fn measure_length(&self, width_bits: u32) -> Result<WireLength> {
+        self.measure_length_with_cancel(width_bits, CancellationToken::empty())
+    }
+
+    /// 可取消的解析曲段长度。失败时不交付部分结果。
+    pub fn measure_length_with_cancel(&self, width_bits: u32, cancel: CancellationToken<'_>) -> Result<WireLength> {
+        self.measure_length_with_cost(width_bits, cancel).map(|(value, _)| value)
+    }
+
+    /// 同时给出实际借用和受控工作集成本。成功后结果独立于本曲段集。
+    pub fn measure_length_with_cost(
+        &self, width_bits: u32, cancel: CancellationToken<'_>,
+    ) -> Result<(WireLength, MeasureCost)> {
+        cosmos_region_boundary_checker::measure_algebraic_curves(
+            &self.0, width_bits, cancel, control::<Self, WireLength>(),
+        )
+    }
+}
+
 impl WireSet {
     /// 返回线集一维几何支撑总长的有证闭区间，单位为 nm，绝对宽度至多 2^-width_bits。
     /// 支撑的重叠、回走只计一次。孤立的共享端点贡献零，无需构造面。

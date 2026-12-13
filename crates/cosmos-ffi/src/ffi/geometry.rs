@@ -64,6 +64,20 @@ pub unsafe extern "C" fn cosmos_v1_region(
     }
 }
 
+// 闭投影及解析线面裁剪单独计入输出控制，直到注册。保留旧组合的控制合同。
+fn boolean_control(left: &Object, right: &Object, op: MaterialBooleanOperation) -> u64 {
+    use MaterialBooleanOperation::{Difference, Intersection, Union};
+    use Object::{AlgebraicRegion, Projection, Wire};
+    match (left, right, op) {
+        (Projection(_), Projection(_), Union | Intersection) => CONTROL + size_of::<Handle>() as u64,
+        (Wire(_), AlgebraicRegion(_), Intersection | Difference)
+        | (AlgebraicRegion(_), Wire(_), Intersection) => {
+            CONTROL + size_of::<(Handle, [cosmos_api::Result<cosmos_api::ErosionCurves>; 3])>() as u64
+        }
+        _ => CONTROL,
+    }
+}
+
 macro_rules! boolean_entry {
     ($name:ident, $operation:ident) => {
         /// Safety：C 头约定的有效独占上下文及可写输出。
@@ -77,12 +91,13 @@ macro_rules! boolean_entry {
             // Safety：C 前件保证独占上下文及可写输出。对象句柄均校验后才借出。
             unsafe {
                 work(ctx, |context| {
-                    span(out, 1)?;
-                    let result = crate::material::boolean(
-                        context, context.get(a)?, context.get(b)?,
-                        MaterialBooleanOperation::$operation, CONTROL,
-                    )?;
-                    out.write(context.publish_work(result, CONTROL)?);
+                    super::advanced::output(ctx, out)?;
+                    let left = context.get(a)?;
+                    let right = context.get(b)?;
+                    let op = MaterialBooleanOperation::$operation;
+                    let control = boolean_control(left, right, op);
+                    let result = crate::material::boolean(context, left, right, op, control)?;
+                    out.write(context.publish_work(result, control)?);
                     Ok(())
                 })
             }

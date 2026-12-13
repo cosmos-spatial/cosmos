@@ -42,7 +42,7 @@ fn release_public_contour_construction_cost() {
                 (time(input, None), b)
             };
             assert_eq!((a.0, b.0), (edges, edges));
-            println!("CDGK_COST {name} {pass} {} {edges} {} {}", input.len(), a.1, b.1);
+            println!("COSMOS_COST {name} {pass} {} {edges} {} {}", input.len(), a.1, b.1);
         }
     }
 
@@ -75,6 +75,6 @@ fn release_public_contour_construction_cost() {
     for pass in 0..10 {
         let (edges, elapsed) = time(&bows, Some(rule));
         assert_eq!(edges, 96);
-        println!("CDGK_FILL_ONLY 十六个自交蝴蝶结 {pass} 16 64 {edges} {elapsed}");
+        println!("COSMOS_FILL_ONLY 十六个自交蝴蝶结 {pass} 16 64 {edges} {elapsed}");
     }
 }

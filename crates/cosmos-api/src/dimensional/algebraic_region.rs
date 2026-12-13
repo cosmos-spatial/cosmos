@@ -13,12 +13,14 @@ pub(crate) mod construct;
 pub(crate) mod inset;
 mod location;
 mod operands;
+mod ordinary;
 mod region_inset;
 mod wire_buffer;
 
 pub use inset::ConvexInset;
 pub use location::AlgebraicPointLocation;
 pub use operands::AlgebraicOperands;
+pub use ordinary::{AlgebraicContactCurves, AlgebraicIsolatedPoints, AlgebraicOrdinaryIntersection};
 pub use region_inset::{AlgebraicInset,ErosionCurves,ErosionPoints};
 
 /// 自持的精确代数区域。完整解析边界可在构造输入销毁后反复读取。

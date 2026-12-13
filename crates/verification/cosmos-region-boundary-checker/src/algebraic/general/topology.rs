@@ -6,12 +6,13 @@ mod circles;
 mod coverage;
 mod germ;
 mod material;
-mod ray;
+pub(super) mod ray;
+pub(super) mod regions;
 mod rotation;
 mod runs;
 mod symbol;
 
-pub(super) use coverage::Coverage;
+pub(super) use coverage::{Coverage, ordered};
 pub(super) use boundary::Boundary;
 pub(super) use ray::borrowed_edge;
 pub(super) use runs::Runs;

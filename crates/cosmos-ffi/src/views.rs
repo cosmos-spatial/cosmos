@@ -1,4 +1,9 @@
 pub(crate) mod scalar;
+pub(crate) mod coverage;
+pub(crate) mod wire_visits;
+pub(crate) mod mixed_chain;
+pub(crate) mod round_trace;
+pub(crate) mod round_contact;
 mod offset;
 pub(crate) use offset::{OffsetPair, offset_pair};
 
@@ -86,7 +91,9 @@ pub(crate) fn shape(object: &Object) -> Result<Shape> {
                     let area = value.area();
                     (13, area.walk_count(), area.component_count())
                 }
+                Parts::AlgebraicIntersection(value) => (29, value.area().boundary_walk_count(), 0),
                 Parts::WireIntersection(_) => (14, 0, 0),
+                Parts::AlgebraicWireIntersection(_) => (36, 0, 0),
                 Parts::Inset(value) => (15, value.area.boundary_walk_count(), 0),
             };
             let mut result = Shape {
@@ -111,6 +118,30 @@ pub(crate) fn shape(object: &Object) -> Result<Shape> {
             walks: v.walk_count() as u64, components: v.component_count() as u64,
         }),
         Object::Nearest(_) => return Ok(report_shape(16)),
+        Object::RoundTrace(v) => return Ok(Shape {
+            kind: 28, dimension: if v.is_empty() { -1 } else { 2 },
+            edges: v.boundary_piece_count() as u64, walks: v.boundary_walk_count() as u64,
+            points: 0, components: 0,
+        }),
+        Object::RoundBooleanTrace(v) => return Ok(Shape {
+            kind: 30, dimension: if v.is_empty() { -1 } else { 2 },
+            edges: v.boundary_piece_count() as u64, walks: v.boundary_walk_count() as u64,
+            points: 0, components: 0,
+        }),
+        Object::Locations(_) => return Ok(report_shape(34)),
+        Object::RoundBoundary(_) => return Ok(report_shape(35)),
+        Object::WireVisits(_) => return Ok(report_shape(37)),
+        Object::CoverageTrace(v) => return Ok(Shape {
+            kind: 33, dimension: if v.is_empty() { -1 } else { 2 },
+            edges: v.boundary_piece_count() as u64, walks: v.boundary_walk_count() as u64,
+            points: 0, components: 0,
+        }),
+        Object::MixedChainTrace(v) => return Ok(Shape {
+            kind: 32, dimension: if v.is_empty() { -1 } else { 2 },
+            edges: v.boundary_piece_count() as u64, walks: v.boundary_walk_count() as u64,
+            points: 0, components: 0,
+        }),
+        Object::RoundIntersectionTrace(v) => return round_contact::shape(v),
         Object::Projection(_) => return Ok(report_shape(17)),
         Object::RegionMeasure(_) | Object::WireLength(_) => return Ok(report_shape(18)),
         Object::Network(v) => return Ok(Shape {
@@ -216,6 +247,11 @@ pub(crate) fn scalar(object: &Object, loc: Scalar) -> Result<GridScalar<'_>> {
             let [u, v] = value.right();
             [value.squared_distance(), x, y, u, v].get(index).copied().map(GridScalar::General).ok_or(RANGE)
         }
+        coverage::TABLE => coverage::scalar(object, loc),
+        wire_visits::TABLE => wire_visits::scalar(object, loc),
+        mixed_chain::TABLE => mixed_chain::scalar(object, loc),
+        round_trace::TABLE | round_trace::BOOLEAN_TABLE => round_trace::scalar(object, loc),
+        round_contact::CURVE_TABLE | round_contact::POINT_TABLE => round_contact::scalar(object, loc),
         _ => crate::query::scalar(object, loc),
     }
 }

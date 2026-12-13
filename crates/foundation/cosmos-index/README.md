@@ -1,10 +1,10 @@
 # cosmos-index
 
-RBF09B 将既有 `PermutationView::check_domains` 开放为跨 crate 只读核验，仍按真实旧/新域对象身份比较，包含空域；字段及构造继续私有。`permutation_cost/read.rs` 是 `ptr_eq/check_domains/to_new` 的共享单一费用来源，旧 Property 与 Permutation 完整查询的来源门槛保持。`read_support_record.rs` 只定义两字段 `PermutationReadSupportCosts`；`read_support.rs` 先取得完整十一叶及 Domain 四字段，再以同一公式投影 `check_domains/to_new`。生产消费者仅 const 使用，无 K trait/static 前件，不报价构造或完整宿主。必要验证见 `scripts/rbf-09b/run-green.ps1`。
+RBF09B 将既有 `PermutationView::check_domains` 开放为跨 crate 只读核验，仍按真实旧/新域对象身份比较，包含空域；字段及构造继续私有。`permutation_cost/read.rs` 是 `ptr_eq/check_domains/to_new` 的共享单一费用来源，旧 Property 与 Permutation 完整查询的来源门槛保持。`read_support_record.rs` 只定义两字段 `PermutationReadSupportCosts`；`read_support.rs` 先取得完整十一叶及 Domain 四字段，再以同一公式投影 `check_domains/to_new`。生产消费者仅 const 使用，无 K trait/static 前件，不报价构造或完整宿主。
 
 RBF08A 后，`u64_cost/layout.rs`、`loan.rs`、`old_query.rs` 只受限重导出 Memory 的三 Layout 查询、完整七字段 LoanControlCosts 和 Q03B；没有忽略旧 `&Leaves` 的 adapter 或第二公式。六个基础叶直接接 base，Index 自己的包装父帧和完整十一字段 Leaves 成功门槛保留。六 Q03B 消费者、u8/u64 Loan/Layout 和写支持投影均保持先完整成功再取字段；两处旧 error MAX 注入迁入 Memory，Index 的 project/from_loan/from_bitmap(None)、坏 Loan.capacity、read MAX 及 schema error MAX 仍原位验证。旧独立参考保持，执行入口见 RBF08A。
 
-RBF06B 增量为 `loan_write_support_cost/`：具名 `U64LoanWriteSupportCosts` 四字段 capacity/truncate/fill_to/as_mut_slice 直接投影私有 `u64_cost::loan::LoanCosts` 的 capacity/truncate/fill/mut_slice。生产公式只有原有一份，05D 五字段及含义不变。`u64_loan_write_support_costs` 先求完整 leaves/LoanCosts，上游或整体未选中项失败也返回 None；消费者在 const 合成，返回字段不包含 const 求值辅助帧，也不取得存储或准入资格。必要独立参考复用既有排列 Loan u128 四链，另核实际整体 None/溢出传播，执行入口为 `scripts/rbf-06b/run-green.ps1`。
+RBF06B 增量为 `loan_write_support_cost/`：具名 `U64LoanWriteSupportCosts` 四字段 capacity/truncate/fill_to/as_mut_slice 直接投影私有 `u64_cost::loan::LoanCosts` 的 capacity/truncate/fill/mut_slice。生产公式只有原有一份，05D 五字段及含义不变。`u64_loan_write_support_costs` 先求完整 leaves/LoanCosts，上游或整体未选中项失败也返回 None；消费者在 const 合成，返回字段不包含 const 求值辅助帧，也不取得存储或准入资格。必要独立参考复用既有排列 Loan u128 四链，另核实际整体 None/溢出传播。
 
 该投影首次必要 Debug/Release 独立参考均通过，当前四字段依次为16/157/383/128字节；无非预期失败或警告。此结果只覆盖具名增量，不重证全部旧 Loan 行为或修改05D投影。
 
@@ -31,8 +31,6 @@ Frontier 包装固定 LIFO，push 先核同源再核容量，pop 还原的位置
 普通域/范围、单 bit、单次前沿为 O(1)，位图 reset/scan 为 O(ceil(m/8))、额外空间 O(1)，无新增 unsafe、动态申请或用户回调。错误沿用现有 Error，stage/input_index 不填伪上下文。
 
 `traversal_control_cost<K,P,Q>` 逐项对应 RBF04 §6 的布局符号及六条路径，全部转换/求和/常数乘法受检。当前具名组合实得 C04=1752、E04=3416 字节，另逐笔计四块完整容量；E04 是 `E03B<u8> + E03B<u64> + C04`，不代表完整栈、进程或 16 GiB 准入。
-
-RBF04已在具名范围完成独立CP4；原“等待核证”是历史状态，不以该局部通过宣称全库正确。
 
 ## RBF05C2 全量u64标量属性
 

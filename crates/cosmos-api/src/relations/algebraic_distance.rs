@@ -1,3 +1,4 @@
+mod borrow;
 mod geometry;
 
 use crate::{CancellationToken, Result};
@@ -12,7 +13,9 @@ pub use geometry::AlgebraicDistanceGeometry;
 
 /// @brief 量测任意两份已发布闭几何，有序返回精确平方纳米距离和一组最近点。
 /// @post 两侧非空时，左右点分别属于对应输入；接触和包含时两点为同一个实际公共点。
-/// 内缩的二维闭材料、余曲线和孤立点一同参与。任一侧为空时返回 `None`。
+/// 点集按全部点量测。完整普通交或内缩的各维度一同参与，也可分别传入曲段或孤点。
+/// Boundary 仅量测原边界支撑。两份闭环相互嵌套时，边界之间的距离仍可为正。
+/// 任一侧为空时返回 `None`。
 /// @note 并列时任选一组。结果不借用输入；整纳米阈值比较保留精确等号。
 pub fn nearest_algebraic_points(
     left: AlgebraicDistanceGeometry<'_>, right: AlgebraicDistanceGeometry<'_>,

@@ -9,7 +9,7 @@ use core::cmp::Ordering;
 /// @brief 以水平向右射线读取此闭单调支撑的关联和半开穿越方向。
 /// @pre 线或象限弧的两端点是同一实际原子，查询点由共同判别式和正分母给出。
 /// @return 如果命中完整支撑，布尔值为真。无命中时穿越为 −1、0 或 1。
-pub(super) fn edge(
+pub(in crate::algebraic::general) fn edge(
     g: &mut Geometry<'_, '_>, carrier: Carrier, endpoints: [Point; 2], p: Point,
 ) -> Result<(bool,i64)> {
     observe(g.eval.cancel)?;
@@ -24,7 +24,7 @@ pub(super) fn edge(
 
 /// @brief 检查器沿原坐标系正 y 方向探测。交换两轴后复用闭单调片关联及半开交汇谓词。
 /// @post 交换两轴反向定向，交汇计数取相反数以恢复原坐标系的有向绕数。
-pub(super) fn positive_y(
+pub(in crate::algebraic::general) fn positive_y(
     g: &mut Geometry<'_, '_>, carrier: Carrier, [[a,b],[c,d]]: [Point;2], [x,y]: Point,
 ) -> Result<(bool,i64)> {
     observe(g.eval.cancel)?;

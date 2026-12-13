@@ -4,12 +4,22 @@ use core::cmp::Ordering;
 
 type Vector = [i64; 2];
 
-/// @brief 从实际原段独立核对胶囊净距关系。
+/// 按净距下限交付关系，零下限时合并接触和覆盖两种命中。
+pub(crate) fn relation(pair: [RoundSegment; 2], threshold: u32) -> Option<RoundSegmentClearanceKind> {
+    let order = center_order(pair, threshold)?;
+    match order {
+        Ordering::Greater => None,
+        Ordering::Less if threshold != 0 => Some(Less),
+        _ => Some(Equal),
+    }
+}
+
+/// @brief 从实际原段独立核对中心距与半径和加下限的关系。
 /// @pre 各坐标在 P0，阈值及直径为整纳米。
 /// @note 两段差集是闭平行四边形，可能退化为闭段或单点。非退化且含原点时中心距为零。
 /// 其余情形最短点在四条闭边的并集上。退化时该并集覆盖整个差集。
 /// @complexity O(1) 固定宽整数运算，无分配。
-pub(super) fn relation([left, right]: [RoundSegment; 2], threshold: u32) -> Option<RoundSegmentClearanceKind> {
+pub(crate) fn center_order([left, right]: [RoundSegment; 2], threshold: u32) -> Option<Ordering> {
     if left.diameter_nm == 0 || right.diameter_nm == 0 { return None; }
     let [a, b] = left.center.map(|p| [i64::from(p.x()), i64::from(p.y())]);
     let [c, d] = right.center.map(|p| [i64::from(p.x()), i64::from(p.y())]);
@@ -27,11 +37,7 @@ pub(super) fn relation([left, right]: [RoundSegment; 2], threshold: u32) -> Opti
         (0..4).map(|i| compare_edge(vertices[i], vertices[(i + 1) % 4], edges[i], bound_squared))
             .min().unwrap_or(Ordering::Greater)
     };
-    match order {
-        Ordering::Greater => None,
-        Ordering::Less if threshold != 0 => Some(Less),
-        _ => Some(Equal),
-    }
+    Some(order)
 }
 
 fn compare_edge(start: Vector, end: Vector, axis: Vector, bound_squared: u128) -> Ordering {

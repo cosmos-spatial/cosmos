@@ -53,6 +53,19 @@ impl<'l, 'c> Search<'l, 'c> {
 
     pub(super) fn reset(&mut self) { self.scratch.trim(self.base); }
 
+    /// 独立量测下一对特征时不能保留上一对的最优值。两份区的常量前缀相同。
+    pub(super) fn clear_pair(&mut self) {
+        self.reset();
+        self.pair = None;
+        self.best.trim(self.base);
+    }
+
+    /// 仅在当前最优值所属的区内比较阈值。下次替换或 clear_pair 后不再引用。
+    pub(super) fn best_squared(&mut self) -> Result<(&mut Arena<'l,'c>,Scalar)> {
+        let squared = self.pair.ok_or_else(rejected)?.squared;
+        Ok((&mut self.best,squared))
+    }
+
     pub(super) fn zero(&self) -> bool { self.pair.is_some_and(|pair| pair.zero) }
 
     pub(super) fn common(&mut self, point: Point) -> Result<()> {

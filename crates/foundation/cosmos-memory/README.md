@@ -22,10 +22,10 @@ RBF08A 的 `buffer_support_cost` 统一维护上述三元素的实际 Layout/Loa
 | 支持费用验证 | src/buffer_support_cost/contract、tests/buffer_support_const.rs | 独立完整 u128 图、真实私有失败注入、外部 u32 const 读取 |
 | 同owner借用写权限 | src/loan.rs | LoanBuffer；同时独占存储和owner长度，无Drop回写 |
 | 共用初始化/取消归纳 | src/prefix.rs | Buffer/Loan共用append、truncate、fill及前缀转换 |
-| 本轮位图状态与精确位操作 | src/bitmap.rs、src/bitmap_state.rs、src/mark_outcome.rs | Dirty/Ready、完整reset、取消scan及首次/重复标记；index包装消费者 |
+| 位图状态与精确位操作 | src/bitmap.rs、src/bitmap_state.rs、src/mark_outcome.rs | Dirty/Ready、完整reset、取消scan及首次/重复标记；index包装消费者 |
 | 固定容量LIFO | src/lifo.rs | LoanBuffer<u64>唯一条目数；push/pop/abandon，无增长或完成推断 |
 | 真实切片受检窗口 | src/window.rs | 只读/可写子范围及无交叠分割；不签发domain归属 |
-| 本轮位图及遍历底座验证 | src/bitmap_contract.rs、tests/traversal.rs | 共用私有步进确定取消，边界/失败保持/forget和真实切片行为 |
+| 位图及遍历底座验证 | src/bitmap_contract.rs、tests/traversal.rs | 共用私有步进确定取消，边界/失败保持/forget和真实切片行为 |
 | 当前缓冲合同验证 | src/contract.rs | 与生产共用私有 fill_step 的 crate 内合同宿主 |
 | 拥有存储合同验证 | src/owned_contract.rs | 真实System、零/null、forget、取消、冻结、布局观察 |
 | 独立只读共享结果 | src/shared/buffer.rs、src/shared/count.rs | SharedBuffer、可失败CAS增持、Release/Acquire唯一最后回收 |
@@ -61,7 +61,7 @@ try_clone先检查isize::MAX上限，再Relaxed CAS；竞争失败使用观察�
 
 共享unsafe只在prepared的System取得/归还及一次write、Unique/Shared活跃持有下inner解引用、release唯一最后drop/dealloc、最终Send/Sync内局部允许，并逐处给出Safety证明。测试观察仅cfg(test)线程内Cell，不增加SharedInner布局；跨线程最后释放在该线程内比较两块各一次，并在控制释放处观察载荷已释放，排除其他测试干扰。
 
-共享查询控制链通过shared_query_control_cost在Memory内部实取SharedInner/Raw等私有引用布局，Runtime仅组合受检数值。green-20261030-a的Debug/Release共享四个分组均通过：完整布局/私有null/Cattach与查询成本、Unique及零payload释放、跨创建函数与线程的最后副本两块各释放一次，以及独立Atomic小上限保持/CAS失败观察值重试。本机SharedInner为40字节，Cattach96、Memory查询覆盖507；数值不作ABI承诺，完整平台栈和共享内部费用不据此归零。
+共享查询控制链通过shared_query_control_cost在Memory内部实取SharedInner/Raw等私有引用布局，Runtime仅组合受检数值。最后一个共享副本释放时，载荷与控制各归还一次，零长度载荷仍有控制费用。
 
 | unsafe边界 | 具名位置 | 前件及生命周期 |
 |---|---|---|
@@ -78,4 +78,4 @@ try_clone先检查isize::MAX上限，再Relaxed CAS；竞争失败使用观察�
 
 Layout规划路径为 `BufferLayout::for_capacity → checked_storage_extent → checked_mul/checked_align_up/checked_u64_to_usize → Layout::from_size_align`，无递归、动态局部数组、申请或外部回调，均为固定控制值。规划中的 Layout/StorageExtent 在本机各16字节、对齐8，另有Error/Result及标量转换槽；它发生于具名两布局消费者入口前，不能暗含为E_min内的免费步骤。编译器栈帧/spill与平台栈须由组合入口另行核验，此处登记固定路径和显式类型，不声称已测出整个调用栈上限。
 
-2026-10-29 `green-20261029-a`：Memory Debug/Release各17项通过，包含受影响的RBF02十项。三种元素均有同时存活的真实两块；零/非法Layout无System调用，私有null接缝共用生产结算；forget/取消/冻结均保持前缀。当前u32的BufferLayout/RawAllocation/OwnedBuffer/LoanBuffer分别16/24/32/24字节、对齐均8，两状态Owned相同；原始布局见memory-debug.log。未安装或运行Miri、sanitizer、压力或全局allocator监测；独立CP4及正式批准由主线登记。
+零容量和非法布局均不触发系统分配。测试覆盖空指针返回、借用遗忘、取消及冻结后的初始化前缀。

@@ -8,15 +8,37 @@ use cosmos_runtime::{BudgetedScratch,ResourceLedger};
 use core::cmp::Ordering;
 
 #[derive(Clone,Copy)]
-pub(super) struct Seed<const N:usize> {
+pub(super) struct Anchor<T> {
     pub(super) cycle: usize,
-    pub(super) winding: [i64;N],
+    pub(super) winding: T,
 }
+
+pub(super) type Seed<const N: usize> = Anchor<[i64; N]>;
 
 pub(super) fn exterior_seeds<'l,const N:usize>(
     g: &mut Geometry<'_, '_>, fragments: &Fragments<'_>, arrangement: &Arrangement<'_>,
     rotation: &Rotation<'_>, ledger: &'l ResourceLedger, delta_at:impl Fn(usize)->[i64;N],
 ) -> Result<Buffer<'l,Seed<N>>> {
+    horizontal(g, fragments, arrangement, rotation, ledger, [0i64; N], |id| {
+        let delta = delta_at(id);
+        (delta != [0; N]).then_some(delta)
+    }, |score, delta, crossing| {
+        for (value, change) in score.iter_mut().zip(delta) {
+            let term = crossing.checked_mul(change).ok_or_else(capacity_error)?;
+            *value = value.checked_add(term).ok_or_else(capacity_error)?;
+        }
+        Ok(())
+    })
+}
+
+/// @brief 从各连通骨架最左点的外扇探测其它骨架。关联由调用者选择。
+/// @pre 每轴均已单调细分。只允许跳过经证明对当前消费者无贡献的原子。
+/// @post 每个锚各有独立累计值。整数绕数可跳过净零边，逐位置布尔不能跳过。
+pub(super) fn horizontal<'l, T: Copy, D>(
+    g: &mut Geometry<'_, '_>, fragments: &Fragments<'_>, arrangement: &Arrangement<'_>,
+    rotation: &Rotation<'_>, ledger: &'l ResourceLedger, zero: T,
+    active: impl Fn(usize) -> Option<D>, mut add: impl FnMut(&mut T, D, i64) -> Result<()>,
+) -> Result<Buffer<'l, Anchor<T>>> {
     let cancel = g.eval.cancel;
     let vertices = arrangement.vertices.as_slice();
     let atoms = arrangement.atoms.as_slice();
@@ -39,7 +61,7 @@ pub(super) fn exterior_seeds<'l,const N:usize>(
             let germ = Germ::new(atom,carriers[atom.carrier],edge%2!=0);
             if !germ.half(g,seed)? { half = edge; }
         }
-        seeds.push(Seed { cycle: rotation.cycles.as_slice()[half], winding: [0;N] },cancel)?;
+        seeds.push(Anchor { cycle: rotation.cycles.as_slice()[half], winding: zero },cancel)?;
         starts.push(seed,cancel)?;
         let (mut read,mut write) = (0,1);
         visits[0] = root;
@@ -76,15 +98,11 @@ pub(super) fn exterior_seeds<'l,const N:usize>(
             for &id in &records[offsets[target]..offsets[target+1]] {
                 observe(cancel)?;
                 let atom = atoms[id];
-                let delta=delta_at(id);
-                if delta==[0;N] {continue;}
+                let Some(item) = active(id) else { continue };
                 let endpoints = atom.ends.map(|id| vertices[id]);
                 let (on,crossing) = ray::edge(g,carriers[atom.carrier],endpoints,point)?;
                 require(!on)?;
-                for (value,delta) in seed.winding.iter_mut().zip(delta) {
-                    let term=crossing.checked_mul(delta).ok_or_else(capacity_error)?;
-                    *value=value.checked_add(term).ok_or_else(capacity_error)?;
-                }
+                add(&mut seed.winding, item, crossing)?;
             }
         }
         Ok(())

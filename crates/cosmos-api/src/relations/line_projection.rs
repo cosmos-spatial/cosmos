@@ -4,7 +4,7 @@ use core::mem::size_of;
 
 pub use cosmos_intersection::RationalInputLimbs as ProjectionRational;
 pub use cosmos_region_boundary_checker::{
-    LineProjectionCost, LineProjectionFrame, LineProjectionFrameView, ProjectedInterval,
+    LineProjectionCost, LineProjectionFrame, LineProjectionFrameView, ProjectedInterval, ProjectionGap,
     PublishedLineProjection as LineProjection,
 };
 
@@ -51,6 +51,57 @@ impl WireSet {
         &self, frame: LineProjectionFrame<'_>, cancel: CancellationToken<'_>,
     ) -> Result<(LineProjection, LineProjectionCost)> {
         project_published_wire(&self.0, frame, cancel, sdk_control())
+    }
+}
+
+impl crate::OrdinaryIntersection {
+    /// @brief 将普通交的面积、接触曲段与孤立点投到同一有理直线，再合并所有闭区间。
+    /// @post 无法归并入正长区间的点会单列。结果自持，空输入保留参数帧。
+    /// @complexity M 为面积外部邻边、曲段与点的总项数，O(M log(M+1)) 次比较，另计位长。
+    /// @thread_safety 只读借用当前持有者，暂存独占，失败不交付部分结果。
+    pub fn project_onto_line(&self, frame: LineProjectionFrame<'_>) -> Result<LineProjection> {
+        self.project_onto_line_with_cancel(frame, CancellationToken::empty())
+    }
+
+    /// 可取消的整份普通交投影。
+    pub fn project_onto_line_with_cancel(
+        &self, frame: LineProjectionFrame<'_>, cancel: CancellationToken<'_>,
+    ) -> Result<LineProjection> {
+        self.project_onto_line_with_cost(frame, cancel).map(|(value, _)| value)
+    }
+
+    /// 同时给出受控峰值与冻结费用。边数只计实际参与的面积邻边与接触曲段。
+    pub fn project_onto_line_with_cost(
+        &self, frame: LineProjectionFrame<'_>, cancel: CancellationToken<'_>,
+    ) -> Result<(LineProjection, LineProjectionCost)> {
+        cosmos_region_boundary_checker::project_ordinary_parts(
+            &self.area().0, self.contact_curves(), self.isolated_points(), frame, cancel, sdk_control(),
+        )
+    }
+}
+
+impl crate::WireIntersection {
+    /// @brief 将线线或线面普通交按全部闭边与独立点一起投影到给定有理直线。
+    /// @post 得到自持的精确闭区间，未覆盖单点单列。失败无部分结果。
+    /// @complexity M 条边和点合计需 O(M log(M+1)) 次比较，另计幅值工作。
+    pub fn project_onto_line(&self, frame: LineProjectionFrame<'_>) -> Result<LineProjection> {
+        self.project_onto_line_with_cancel(frame, CancellationToken::empty())
+    }
+
+    /// 只读借用本次普通交和参数帧，可取消。
+    pub fn project_onto_line_with_cancel(
+        &self, frame: LineProjectionFrame<'_>, cancel: CancellationToken<'_>,
+    ) -> Result<LineProjection> {
+        self.project_onto_line_with_cost(frame, cancel).map(|(value, _)| value)
+    }
+
+    /// 同时给出受控成本。参与边数仅统计共同支撑中的实际闭边。
+    pub fn project_onto_line_with_cost(
+        &self, frame: LineProjectionFrame<'_>, cancel: CancellationToken<'_>,
+    ) -> Result<(LineProjection, LineProjectionCost)> {
+        cosmos_region_boundary_checker::project_wire_parts(
+            &self.curves().0, self.isolated_points(), frame, cancel, sdk_control(),
+        )
     }
 }
 

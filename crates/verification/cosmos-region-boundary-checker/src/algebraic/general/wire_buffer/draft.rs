@@ -32,25 +32,7 @@ pub(super) fn stage<'l>(
         observe(cancel)?;
         let raw=source.edge_input(i,cancel)?;
         let edge=SourceEdge::from_raw(raw,&mut g.numbers,&mut g.eval)?;
-        let first=out.arcs.len();
-        match (edge.carrier,edge.arc) {
-            (Carrier::Line(terms),None)=>{
-                let begin=out.blocks.pieces.len();
-                out.blocks.line_block(g,terms,edge.endpoints,radius[0],i)?;
-                out.blocks.block(begin,i,BlockKind::Strip,cancel)?;
-            }
-            (Carrier::Circle {..},Some(ArcDirection::Counterclockwise))=>{
-                let (points,count)=g.split_arc(edge.carrier,edge.endpoints,ArcDirection::Counterclockwise)?;
-                let points=&points[..count];
-                let carrier=out.blocks.carriers.push(edge.carrier,cancel)?;
-                for p in points.windows(2) {
-                    out.arcs.push(Fragment {carrier,endpoints:[p[0],p[1]],arc:edge.arc,source:i},cancel)?;
-                }
-                out.blocks.radial_sectors(g,edge,points,radius[0],i,first,false)?;
-            }
-            _=>return Err(rejected()),
-        }
-        out.parents.push(Parent {edge,range:[first,out.arcs.len()]},cancel)?;
+        out.edge(g,edge,radius[0],i)?;
         let ids=source.edge(i).ok_or_else(rejected)?.endpoints;
         for (id,point) in ids.into_iter().zip(edge.endpoints) {
             let seen=capped.as_mut_slice().get_mut(id).ok_or_else(rejected)?;
@@ -61,4 +43,33 @@ pub(super) fn stage<'l>(
         }
     }
     Ok(out)
+}
+
+impl Draft<'_> {
+    /// 两种输入共用一条边的分解。端盘归属由上层分别按规范点号或原始出现决定。
+    pub(super) fn edge(
+        &mut self, g: &mut Geometry<'_, '_>, edge: SourceEdge, r: Value, i: usize,
+    ) -> Result<()> {
+        let cancel = g.eval.cancel;
+        let first=self.arcs.len();
+        match (edge.carrier,edge.arc) {
+            (Carrier::Line(terms),None)=>{
+                let begin=self.blocks.pieces.len();
+                self.blocks.line_block(g,terms,edge.endpoints,r,i)?;
+                self.blocks.block(begin,i,BlockKind::Strip,cancel)?;
+            }
+            (Carrier::Circle {..},Some(ArcDirection::Counterclockwise))=>{
+                let (points,count)=g.split_arc(edge.carrier,edge.endpoints,ArcDirection::Counterclockwise)?;
+                let points=&points[..count];
+                let carrier=self.blocks.carriers.push(edge.carrier,cancel)?;
+                for p in points.windows(2) {
+                    self.arcs.push(Fragment {carrier,endpoints:[p[0],p[1]],arc:edge.arc,source:i},cancel)?;
+                }
+                self.blocks.radial_sectors(g,edge,points,r,i,first,false)?;
+            }
+            _=>return Err(rejected()),
+        }
+        self.parents.push(Parent {edge,range:[first,self.arcs.len()]},cancel)?;
+        Ok(())
+    }
 }

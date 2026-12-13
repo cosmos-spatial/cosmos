@@ -98,7 +98,7 @@ pub(super) fn curves<'l>(
     frozen.try_prepare_shared().map(Some).map_err(|(error,_)|error)
 }
 
-pub(super) fn points<'l>(
+pub(in crate::algebraic::general) fn points<'l>(
     g:&Geometry<'_, '_>,a:&Arrangement<'_>,selected:&[bool],ledger:&'l ResourceLedger,
 ) -> Result<Option<PreparedResult<'l,u32>>> {
     let cancel=g.eval.cancel;

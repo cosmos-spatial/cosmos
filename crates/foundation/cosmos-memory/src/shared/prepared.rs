@@ -68,7 +68,7 @@ impl<T: BufferElement> Drop for PreparedControl<T> {
     fn drop(&mut self) {
         // Safety：仅未attach的责任可到此；没有SharedInner值或活跃借用。
         // 保留原System/ptr/Layout且本责任唯一，恰好归还一次，不读未初始化
-        // 字节、不调用payload析构。CDGK清理不分配或回调。
+        // 字节、不调用payload析构。COSMOS清理不分配或回调。
         unsafe { <System as GlobalAlloc>::dealloc(&System, self.pointer.as_ptr().cast(), self.layout.native()) };
         #[cfg(test)]
         super::contract::count_control_release();

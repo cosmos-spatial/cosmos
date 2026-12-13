@@ -1,5 +1,6 @@
 //! Bridge 专用计量入口，衔接已活存储与既有精确内核。
 mod advanced;
+mod component_locations;
 mod exact;
 mod material;
 mod offset;
@@ -7,7 +8,10 @@ mod ordinary_distance;
 mod parts;
 mod preview;
 mod query;
+mod round_boundary;
 mod views;
+mod wire_contacts;
+mod wire_visits;
 
 use crate::{
     AlgebraicDistanceGeometry, AlgebraicNearestPoints, CancellationToken, DirectedFragment,
@@ -17,6 +21,7 @@ use core::{cmp::Ordering, mem::size_of};
 
 pub use cosmos_region_boundary_checker::MaterialBooleanOperation;
 pub use advanced::*;
+pub use component_locations::*;
 pub use exact::{region_exact, wire_exact};
 pub use material::*;
 pub use offset::*;
@@ -24,7 +29,10 @@ pub use ordinary_distance::*;
 pub use parts::*;
 pub use preview::*;
 pub use query::*;
+pub use round_boundary::*;
 pub use views::*;
+pub use wire_contacts::*;
+pub use wire_visits::*;
 pub use cosmos_intersection::{
     ContourClosure, ContourInput, FragmentInputLimbs, PrimitiveFragment, QuadraticInputLimbs,
     RationalInputLimbs, ReborrowedFragment, ReborrowedFragmentView, check_rational_input,

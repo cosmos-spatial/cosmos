@@ -50,10 +50,17 @@ fn apply(operands:AlgebraicOperands<'_>,op:MaterialBooleanOperation,cancel:Cance
         [AlgebraicOperands<'_>;3],[PublishedOperands<'_>;3],[Result<AlgebraicRegion>;3],
         [CancellationToken<'_>;4],[MaterialBooleanOperation;4],
     )>() as u64;
-    let published=match operands {
-        AlgebraicOperands::Both(a,b)=>PublishedOperands::Both(&a.0,&b.0),
-        AlgebraicOperands::LegacyLeft(a,b)=>PublishedOperands::LegacyLeft(&a.0,&b.0),
-        AlgebraicOperands::LegacyRight(a,b)=>PublishedOperands::LegacyRight(&a.0,&b.0),
-    };
+    let published=operands.published();
     boolean_algebraic_regions(published,op,cancel,control).map(AlgebraicRegion)
+}
+
+impl<'a> AlgebraicOperands<'a> {
+    /// 两种交集按相同顺序借用实际发布对象，不变更角色、所有者或生存期。
+    pub(super) fn published(self) -> PublishedOperands<'a> {
+        match self {
+            Self::Both(a,b) => PublishedOperands::Both(&a.0,&b.0),
+            Self::LegacyLeft(a,b) => PublishedOperands::LegacyLeft(&a.0,&b.0),
+            Self::LegacyRight(a,b) => PublishedOperands::LegacyRight(&a.0,&b.0),
+        }
+    }
 }

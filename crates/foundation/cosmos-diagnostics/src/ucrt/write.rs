@@ -4,7 +4,7 @@ use crate::StderrOutcome;
 /// 同步输出一条预形成记录；空条或门禁失败静默停止，不修改原始业务错误。
 ///
 /// 不拥有、复制、缓存或认证 bytes；借用保持到解锁。短写不刷、不补写，
-/// 完整写才刷一次；普通持锁出口恰好解锁一次。CDGK 控制时间/额外空间 O(1)，
+/// 完整写才刷一次；普通持锁出口恰好解锁一次。COSMOS 控制时间/额外空间 O(1)，
 /// 字节存储由消费者持续计量；平台内部共享成本与机器栈不含在此控制费用中。
 ///
 /// # Safety
@@ -18,7 +18,7 @@ use crate::StderrOutcome;
 ///
 /// # 输出与恢复支持
 /// 首版要求稳定new-mode=0、兼容UTF-8窄binary及关联/配置稳定，库不改宿主设置。
-/// 单次query=0不证明全期模式；CDGK不引入回调不等于CRT不调用处理器。
+/// 单次query=0不证明全期模式；COSMOS不引入回调不等于CRT不调用处理器。
 /// 支持域外可失败、编码改变或终止，退出期间不保证送达；CRT abort/SEH/
 /// 强制终止不由guard恢复。本接口仍为unsafe低层，不签发部署凭据。
 pub unsafe fn try_write_preformed_record(bytes: &[u8]) -> StderrOutcome {

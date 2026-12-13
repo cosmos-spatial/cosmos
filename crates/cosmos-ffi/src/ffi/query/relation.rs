@@ -10,7 +10,93 @@ use cosmos_api::{
     OriginalFragmentPosition, RegionIntersectionDimension, WireIntersectionDimension, bridge,
 };
 
-/// Safety：有效独占上下文及可写最高维。操作数均为普通区域或均为普通线集。
+use cosmos_api::{RegionPointLocation, RegionRelation};
+use std::mem::size_of;
+
+#[cfg(test)]
+mod tests;
+
+#[repr(C)]
+pub(crate) struct RegionMatrix {
+    cells: [[i32; 3]; 3],
+    intersection_dimension: i32,
+    intersects: u32,
+    touches: u32,
+    covers: u32,
+    covered_by: u32,
+    contains_in_interior: u32,
+    same_set: u32,
+    overlaps: u32,
+}
+
+const REGION_CONTROL: u64 = QUERY_CONTROL + size_of::<(
+    [RegionMatrix; 3], [RegionRelation; 4], [cosmos_api::RegionRef<'static>; 4],
+    [RegionPointLocation; 9], [RegionIntersectionDimension; 9], [usize; 16],
+)>() as u64;
+
+fn dimension_code(value: RegionIntersectionDimension) -> i32 {
+    match value {
+        RegionIntersectionDimension::Empty => -1,
+        RegionIntersectionDimension::Point => 0,
+        RegionIntersectionDimension::Curve => 1,
+        RegionIntersectionDimension::Area => 2,
+    }
+}
+
+/// 所有字段来自同一份已核关系。明确排列内、边、外，不依赖原生枚举的物理布局。
+fn matrix(r: RegionRelation) -> RegionMatrix {
+    use RegionPointLocation::{Boundary, Exterior, Interior};
+    let order = [Interior, Boundary, Exterior];
+    RegionMatrix {
+        cells: order.map(|left| order.map(|right| dimension_code(r.dimension(left, right)))),
+        intersection_dimension: dimension_code(r.intersection_dimension()),
+        intersects: u32::from(r.intersects()),
+        touches: u32::from(r.touches()),
+        covers: u32::from(r.covers()),
+        covered_by: u32::from(r.covered_by()),
+        contains_in_interior: u32::from(r.contains_in_interior()),
+        same_set: u32::from(r.same_set()),
+        overlaps: u32::from(r.overlaps()),
+    }
+}
+
+/// 两个句柄可为同一槽，也可共享外扩原料。C 仅移交一次区域借用并集。
+/// 下层按物理持有关系重计，取消状态由桥接单独移交。
+fn regions(
+    context: &crate::context::Context, a: &Object, b: &Object, output: u64,
+) -> crate::status::Result<RegionRelation> {
+    let (left, right) = (a.region_ref()?, b.region_ref()?);
+    let outer = context.outer(a.borrowed(Some(b))?, REGION_CONTROL.checked_add(output).ok_or(LIMIT)?)?;
+    bridge::relate_regions(left, right, outer, context.cancel()).map_err(kernel)
+}
+
+/// @brief 精确读取两份普通或代数区域的内、边、外九格关系及含界谓词。
+/// @post 左行为首输入，右列为次输入。两空同集，只有外外格有面积。取消、预算和
+/// 核验失败不写回。结果内联，不占对象槽，不保留输入句柄或借用。
+/// @complexity 共同排列后额外时间按真实顶点、原子、经过计，空间按顶点和原子计。
+/// # Safety
+/// 创建线程独占本 DLL 存活上下文。out 对齐，独占可写一个完整记录，与上下文
+/// 及其存储分离。调用方保持全部前件至同步返回。
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn cosmos_v1_relate_regions(
+    ctx: *mut Opaque, a: Handle, b: Handle, out: *mut RegionMatrix,
+) -> Status {
+    // Safety：先核对互斥输出与两个句柄，完整转换并最终观察取消后才一次写回。
+    unsafe { work(ctx, |context| {
+        check_spans(ctx, &[span(out, 1)?])?;
+        let result = regions(context, context.get(a)?, context.get(b)?, size_of::<RegionMatrix>() as u64)?;
+        let row = matrix(result);
+        context.check_cancel()?;
+        out.write(row);
+        Ok(())
+    }) }
+}
+
+/// 普通区域对和线集对保留原有维度路径，涉及代数区域时读取同次九格中的闭交维度。
+/// 两区域共边或点接触可产生低维交。取消及失败保持输出，复杂度沿用各原生入口。
+/// # Safety
+/// 本 DLL 的活上下文由创建线程独占。out 对齐、独占可写一个 i32，
+/// 与上下文及其存储分离，直至同步返回。
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn cosmos_v1_intersection_dimension(
     ctx: *mut Opaque, a: Handle, b: Handle, out: *mut i32,
@@ -20,20 +106,20 @@ pub unsafe extern "C" fn cosmos_v1_intersection_dimension(
         work(ctx, |context| {
             check_spans(ctx, &[span(out, 1)?])?;
             let (a, b) = (context.get(a)?, context.get(b)?);
-            let outer = context.outer(a.borrowed(Some(b))?, QUERY_CONTROL + 4)?;
             let dimension = match (a, b) {
-                (Object::Region(a), Object::Region(b)) => match bridge::region_dimension(a, b, outer, context.cancel()).map_err(kernel)? {
-                    RegionIntersectionDimension::Empty => -1,
-                    RegionIntersectionDimension::Point => 0,
-                    RegionIntersectionDimension::Curve => 1,
-                    RegionIntersectionDimension::Area => 2,
-                },
-                (Object::Wire(a), Object::Wire(b)) => match bridge::wire_dimension(a, b, outer, context.cancel()).map_err(kernel)? {
-                    WireIntersectionDimension::Empty => -1,
-                    WireIntersectionDimension::PointsOnly => 0,
-                    WireIntersectionDimension::Curve => 1,
-                },
-                _ => return Err(HANDLE),
+                (Object::Region(left), Object::Region(right)) => {
+                    let outer = context.outer(a.borrowed(Some(b))?, QUERY_CONTROL + 4)?;
+                    dimension_code(bridge::region_dimension(left, right, outer, context.cancel()).map_err(kernel)?)
+                }
+                (Object::Wire(left), Object::Wire(right)) => {
+                    let outer = context.outer(a.borrowed(Some(b))?, QUERY_CONTROL + 4)?;
+                    match bridge::wire_dimension(left, right, outer, context.cancel()).map_err(kernel)? {
+                        WireIntersectionDimension::Empty => -1,
+                        WireIntersectionDimension::PointsOnly => 0,
+                        WireIntersectionDimension::Curve => 1,
+                    }
+                }
+                _ => dimension_code(regions(context, a, b, size_of::<i32>() as u64)?.intersection_dimension()),
             };
             context.check_cancel()?;
             out.write(dimension);

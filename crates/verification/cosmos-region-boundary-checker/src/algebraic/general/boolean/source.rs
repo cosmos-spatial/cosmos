@@ -7,24 +7,43 @@ use crate::error::{capacity_error,observe,rejected,require};
 use cosmos_foundation::Result;
 use cosmos_intersection::ArcDirection;
 use cosmos_runtime::ResourceLedger;
+use cosmos_support_checker::PublishedSupport;
 use core::cmp::Ordering;
 pub(in crate::algebraic::general) mod bind;
+pub(super) mod intervals;
 
 pub(super) fn stage<'l>(
     g:&mut Geometry<'l, '_>,inputs:[Input<'_>;2],ledger:&'l ResourceLedger,
+) -> Result<(Fragments<'l>,usize)> {
+    stage_pair(g,inputs.map(Input::len),ledger,|g,side,i| read(g,inputs[side],i))
+}
+
+pub(super) fn stage_wire<'l>(
+    g:&mut Geometry<'l, '_>,region:Input<'_>,wire:&PublishedSupport,ledger:&'l ResourceLedger,
+) -> Result<(Fragments<'l>,usize)> {
+    stage_pair(g,[region.len(),wire.edge_count()],ledger,|g,side,i| {
+        if side==0 { return read(g,region,i); }
+        let raw=wire.edge_input(i,g.eval.cancel)?;
+        SourceEdge::from_raw(raw,&mut g.numbers,&mut g.eval)
+    })
+}
+
+/// 只负责按原边顺序做单调细分。两组是材料还是支撑由实际来源及独立核对决定。
+pub(super) fn stage_pair<'l>(
+    g:&mut Geometry<'l, '_>,lengths:[usize;2],ledger:&'l ResourceLedger,
+    mut read_edge:impl FnMut(&mut Geometry<'_, '_>,usize,usize)->Result<SourceEdge>,
 ) -> Result<(Fragments<'l>,usize)> {
     let cancel=g.eval.cancel;
     let mut f=Fragments {
         carriers:Buffer::new(ledger,0)?,pieces:Buffer::new(ledger,0)?,blocks:Buffer::new(ledger,0)?,
         single_chain:false,
     };
-    let left=inputs[0].len();
     let mut number=0;
     let mut split=0;
-    for (operand,input) in inputs.into_iter().enumerate() {
-        for i in 0..input.len() {
+    for (operand,length) in lengths.into_iter().enumerate() {
+        for i in 0..length {
             observe(cancel)?;
-            let original=read(g,input,i)?;
+            let original=read_edge(g,operand,i)?;
             let carrier=f.carriers.push(original.carrier,cancel)?;
             let begin=f.pieces.len();
             if let Some(direction)=original.arc {
@@ -43,7 +62,7 @@ pub(super) fn stage<'l>(
         }
         if operand==0 {split=f.pieces.len();}
     }
-    require(f.blocks.len()==left.checked_add(inputs[1].len()).ok_or_else(capacity_error)?)?;
+    require(f.blocks.len()==lengths[0].checked_add(lengths[1]).ok_or_else(capacity_error)?)?;
     Ok((f,split))
 }
 
@@ -52,12 +71,40 @@ pub(super) fn stage<'l>(
 pub(super) fn verify(
     g:&mut Geometry<'_, '_>,f:&Fragments<'_>,split:usize,inputs:[Input<'_>;2],
 ) -> Result<()> {
+    verify_pair(g,f,split,inputs.map(Input::len),|g,side,i,edge| bind::check(g,inputs[side],i,edge))
+}
+
+/// 每个展平的边号均反查实际持有者与其真边号，仍逐块核验全部单调片。
+pub(super) fn verify_sequence<'a>(
+    g: &mut Geometry<'_, '_>, f: &Fragments<'_>, count: usize,
+    locate: impl Fn(usize) -> Result<(Input<'a>, usize)>,
+) -> Result<()> {
+    verify_pair(g, f, f.pieces.len(), [count, 0], |g, _, index, original| {
+        let (input, local) = locate(index)?;
+        bind::check(g, input, local, original)
+    })
+}
+
+pub(super) fn verify_wire(
+    g:&mut Geometry<'_, '_>,f:&Fragments<'_>,split:usize,region:Input<'_>,wire:&PublishedSupport,
+) -> Result<()> {
+    verify_pair(g,f,split,[region.len(),wire.edge_count()],|g,side,i,edge| {
+        if side==0 { return bind::check(g,region,i,edge); }
+        bind::legacy(g,wire.edge_input(i,g.eval.cancel)?,edge)
+    })
+}
+
+/// 逐块由真实操作数回查原值和切口。原子端点的载体关联由后续嵌入检查补齐。
+fn verify_pair(
+    g:&mut Geometry<'_, '_>,f:&Fragments<'_>,split:usize,lengths:[usize;2],
+    mut bind_edge:impl FnMut(&mut Geometry<'_, '_>,usize,usize,SourceEdge)->Result<()>,
+) -> Result<()> {
     let cancel=g.eval.cancel;
     check_carriers(g,f)?;
-    require(!f.single_chain && f.blocks.len()==inputs[0].len().checked_add(inputs[1].len()).ok_or_else(capacity_error)?)?;
+    require(!f.single_chain && f.blocks.len()==lengths[0].checked_add(lengths[1]).ok_or_else(capacity_error)?)?;
     let (mut next,mut number)=(0,0);
-    for (operand,input) in inputs.into_iter().enumerate() {
-        for i in 0..input.len() {
+    for (operand,length) in lengths.into_iter().enumerate() {
+        for i in 0..length {
             observe(cancel)?;
             let block=f.blocks.as_slice().get(number).ok_or_else(rejected)?;
             let [start,end]=block.range;
@@ -67,7 +114,7 @@ pub(super) fn verify(
             let last=pieces.last().ok_or_else(rejected)?;
             let carrier=*f.carriers.as_slice().get(first.carrier).ok_or_else(rejected)?;
             let original=SourceEdge {carrier,endpoints:[first.endpoints[0],last.endpoints[1]],arc:first.arc};
-            bind::check(g,input,i,original)?;
+            bind_edge(g,operand,i,original)?;
             verify_original(g,f,pieces,original)?;
             for piece in pieces {
                 require(piece.source==number)?;

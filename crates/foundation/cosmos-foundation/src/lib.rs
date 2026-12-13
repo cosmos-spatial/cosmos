@@ -1,7 +1,7 @@
 #![no_std]
 #![forbid(unsafe_code)]
 
-//! CDGK 底层共享值与受检非负整数能力。
+//! COSMOS 底层共享值与受检非负整数能力。
 
 pub mod checked;
 mod cancellation;

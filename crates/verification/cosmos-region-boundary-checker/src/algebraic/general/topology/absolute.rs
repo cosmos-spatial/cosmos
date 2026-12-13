@@ -29,6 +29,27 @@ pub(super) fn verify<const N:usize>(
     g:&mut Geometry<'_, '_>,fragments:&Fragments<'_>,arrangement:&Arrangement<'_>,
     rotation:&Rotation<'_>,windings:&[[i64;N]],ledger:&ResourceLedger,delta_at:impl Fn(usize)->[i64;N],
 ) -> Result<()> {
+    vertical(g, fragments, arrangement, rotation, ledger, [0i64; N], |id| {
+        let delta = delta_at(id);
+        (delta != [0; N]).then_some(delta)
+    }, |score, delta, crossing| {
+        for (value, change) in score.iter_mut().zip(delta) {
+            let increment = crossing.checked_mul(change).ok_or_else(capacity_error)?;
+            *value = value.checked_add(increment).ok_or_else(capacity_error)?;
+        }
+        Ok(())
+    }, |cycle, score| require(windings.get(cycle) == Some(&score)))
+}
+
+/// @brief 按并查得到的真实骨架独立定位下方外扇并做纵向射线查询。
+/// @pre 沿用已核环序。active 仅能跳过对本次核验无贡献的原子。
+/// @post 每个骨架的绝对初值通过 finish 绑定到实际周期，检查不依赖横射记录。
+pub(super) fn vertical<T: Copy, D>(
+    g: &mut Geometry<'_, '_>, fragments: &Fragments<'_>, arrangement: &Arrangement<'_>,
+    rotation: &Rotation<'_>, ledger: &ResourceLedger, zero: T,
+    active: impl Fn(usize) -> Option<D>, mut add: impl FnMut(&mut T, D, i64) -> Result<()>,
+    mut finish: impl FnMut(usize, T) -> Result<()>,
+) -> Result<()> {
     let cancel=g.eval.cancel;
     let points=arrangement.vertices.as_slice();
     let atoms=arrangement.atoms.as_slice();
@@ -69,7 +90,7 @@ pub(super) fn verify<const N:usize>(
     let count=lowest.len();
     let component_edges=group_atoms(ledger,arrangement,groups.as_slice(),count,cancel)?;
     let [offsets,records]=component_edges.each_ref().map(cosmos_runtime::BudgetedScratch::as_slice);
-    let mut expect=filled(ledger,count,[0i64;N],cancel)?;
+    let mut expect=filled(ledger,count,zero,cancel)?;
     let carriers=fragments.carriers.as_slice();
     let boxes=bounds.as_slice();
     // 真闭链在其闭包围盒外的绕数为零；只访问盒相交且可能包住锚点的其它骨架。
@@ -81,14 +102,10 @@ pub(super) fn verify<const N:usize>(
             for &id in &records[offsets[target]..offsets[target+1]] {
                 observe(cancel)?;
                 let atom=atoms[id];
-                let delta=delta_at(id);
-                if delta==[0;N] {continue;}
+                let Some(item) = active(id) else { continue };
                 let (on,crossing)=ray::positive_y(g,carriers[atom.carrier],atom.ends.map(|v|points[v]),point)?;
                 require(!on)?;
-                for (value,delta) in score.iter_mut().zip(delta) {
-                    let increment=crossing.checked_mul(delta).ok_or_else(capacity_error)?;
-                    *value=value.checked_add(increment).ok_or_else(capacity_error)?;
-                }
+                add(score, item, crossing)?;
             }
         }
         Ok(())
@@ -99,7 +116,7 @@ pub(super) fn verify<const N:usize>(
         // 所以从正 x 开始的已检 CCW 环最后一个分支的左扇区包含负 y 射线。
         let half=*rotation.ring(vertex).last().ok_or_else(rejected)?;
         let cycle=rotation.cycles.as_slice()[half];
-        require(windings.get(cycle)==Some(&score))?;
+        finish(cycle, score)?;
     }
     Ok(())
 }

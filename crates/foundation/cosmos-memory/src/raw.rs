@@ -94,7 +94,7 @@ impl<T> Drop for RawAllocation<T> {
             // Safety：非零块仅由同System/同Layout取得，字段私有且Raw唯一。
             // 当前析构前所有原生引用均已结束，无into_raw或转移释放责任入口。
             // 保留原ptr与原Layout，恰好配对一次；所有上层 owner 排除需要 Drop 的 T。
-            // CDGK此路径不申请、格式化、记录日志或回调，零容量不会到达此处。
+            // COSMOS此路径不申请、格式化、记录日志或回调，零容量不会到达此处。
             unsafe { <System as GlobalAlloc>::dealloc(&System, self.pointer.as_ptr().cast(), self.layout) };
             #[cfg(test)]
             count_deallocation();

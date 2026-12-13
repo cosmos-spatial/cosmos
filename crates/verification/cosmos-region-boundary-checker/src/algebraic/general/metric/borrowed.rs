@@ -1,10 +1,11 @@
 //! 以实际半开区间并集计入只读输入。计量地址在本次同步调用中有效。
-use super::{AlgebraicDistanceSource, super::nearest::DistanceSource};
+use super::{AlgebraicDistanceSource, super::{PublishedErosionCurves, PublishedErosionPoints, nearest::DistanceSource}};
 use crate::{PublishedAlgebraicRegion, error::capacity_error};
 use cosmos_foundation::Result;
 use core::mem::size_of_val;
 
-// 每侧最多 11 段。完整内缩包含区域本体、边界及其控制、可选原料页及其控制，
+// 普通区域交至多 9 段，普通线交 6 段，点集 3 段。
+// 每侧最多 11 段。代数分维结果包含区域本体、边界及其控制、可选原料页及其控制，
 // 余曲和孤点各有独立本体、冻结载荷和共享控制。普通精确点每侧至多 8 段幅值。
 #[derive(Default)]
 pub(super) struct Spans {
@@ -24,14 +25,22 @@ impl Spans {
     fn add(&mut self, source: AlgebraicDistanceSource<'_>) -> Result<()> {
         use AlgebraicDistanceSource::*;
         match source {
-            Ordinary(DistanceSource::Wire(wire)) => {
-                self.object(wire)?;
-                self.extend(wire.borrowed_allocation_ranges()?)
+            Ordinary(DistanceSource::Wire(w)) => self.owner(w, w.borrowed_allocation_ranges()?),
+            Ordinary(DistanceSource::Region(r)) | Boundary(crate::PublishedRegionRef::Legacy(r)) =>
+                self.owner(r, r.borrowed_allocation_ranges()?),
+            OrdinaryRegionIntersection(r, c, p) => {
+                self.owner(r, r.borrowed_allocation_ranges()?)?;
+                self.owner(c, c.borrowed_allocation_ranges()?)?;
+                self.owner(p, p.borrowed_allocation_ranges()?)
             }
-            Ordinary(DistanceSource::Region(region)) => {
-                self.object(region)?;
-                self.extend(region.borrowed_allocation_ranges()?)
+            OrdinaryWireIntersection(w, p) => {
+                self.owner(w, w.borrowed_allocation_ranges()?)?;
+                self.owner(p, p.borrowed_allocation_ranges()?)
             }
+            OrdinaryCurves(c) => self.owner(c, c.borrowed_allocation_ranges()?),
+            OrdinaryRegionPoints(p) => self.owner(p, p.borrowed_allocation_ranges()?),
+            OrdinaryWirePoints(p) => self.owner(p, p.borrowed_allocation_ranges()?),
+            PointSet(p) => self.owner(p, p.borrowed_allocation_ranges()?),
             Ordinary(other) => {
                 for point in other.exact_coordinates().into_iter().flatten() {
                     for term in [Some(point.center), point.radical.map(|(_, radicand)| radicand)].into_iter().flatten() {
@@ -41,14 +50,18 @@ impl Spans {
                 }
                 Ok(())
             }
-            Region(region) => self.algebraic_region(region),
-            Inset(region, curves, points) => {
+            Region(region) | Boundary(crate::PublishedRegionRef::Algebraic(region)) => self.algebraic_region(region),
+            Inset(region, curves, points) | OrdinaryIntersection(region, curves, points) => {
                 self.algebraic_region(region)?;
-                self.object(curves)?;
-                self.extend(curves.borrowed_allocation_ranges()?)?;
-                self.object(points)?;
-                self.extend(points.borrowed_allocation_ranges()?)
+                self.curves(curves)?;
+                self.points(points)
             }
+            WireIntersection(curves, points) => {
+                self.curves(curves)?;
+                self.points(points)
+            }
+            Curves(curves) => self.curves(curves),
+            IsolatedPoints(points) => self.points(points),
             PointView(point) => {
                 // 根数已按值保存于视图描述符。后续只借真实系数记录。
                 for axis in point { self.slice(axis.0.raw_words())?; }
@@ -58,9 +71,25 @@ impl Spans {
         }
     }
 
+    fn curves(&mut self, curves: &PublishedErosionCurves) -> Result<()> {
+        self.object(curves)?;
+        self.extend(curves.borrowed_allocation_ranges()?)
+    }
+
+    fn points(&mut self, points: &PublishedErosionPoints) -> Result<()> {
+        self.object(points)?;
+        self.extend(points.borrowed_allocation_ranges()?)
+    }
+
     fn algebraic_region(&mut self, region: &PublishedAlgebraicRegion) -> Result<()> {
         self.object(region)?;
         self.extend(region.borrowed_allocation_ranges()?)
+    }
+
+    /// 本体可不同而冻结页相同。先保存实际地址，统一在 union_size 处去重。
+    fn owner<T>(&mut self, value: &T, ranges: [[usize; 2]; 2]) -> Result<()> {
+        self.object(value)?;
+        self.extend(ranges)
     }
 
     fn object<T>(&mut self, value: &T) -> Result<()> {

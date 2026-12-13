@@ -65,6 +65,11 @@ pub fn shared_result_control_cost<T: BufferElement>() -> Result<u64> {
     ])
 }
 
+/// 四份已检结果共同移交的附加固定控制。载荷和实际共享块分别计量。
+pub fn four_shared_results_control_cost<T: BufferElement>() -> Result<u64> {
+    batch_control_cost::<T, 4>()
+}
+
 /// 三份冻结结果同账提交的附加固定控制。调用方另计公共共享准备控制、
 /// 每份冻结载荷和实际共享控制块，并计入业务层结果移交槽。
 pub fn three_shared_results_control_cost<T: BufferElement>() -> Result<u64> {

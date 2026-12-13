@@ -75,6 +75,22 @@ impl<'l> Evaluator<'l> {
         FieldStorage::from_buffer(self.field.as_mut_slice(), [self.slots; N], self.slots)
     }
 
+    /// 单点产生两个相同的端值。直接取线性像，无需退化的边或角域。
+    pub(super) fn point<R>(
+        &mut self, [x, y]: [Value<'_>; 2], frame: &Frame<'_, '_>, numbers: &mut Numbers<'_, '_>,
+        receive: impl FnOnce([Value<'_>; 2]) -> Result<R>,
+    ) -> Result<R> {
+        let (x, y) = (numbers.scalar(x)?, numbers.scalar(y)?);
+        let (x, y) = (x.quadratic(numbers)?, y.quadratic(numbers)?);
+        let point = PointInput { x: &x, y: &y };
+        let w = self.slots;
+        let (values, work) = self.field.as_mut_slice().split_at_mut(FieldStorage::<2>::words([w; 2], 0)?);
+        let out = FieldStorage::from_buffer(values, [w; 2], 0)?.slots;
+        let s: Scalar<'_> = linear_image(point, frame.direction, out,
+            &mut FieldStorage::from_buffer(work, [w; 6], w)?, numbers.cancel)?.into();
+        receive([s.input(), s.input()])
+    }
+
     /// 实际闭片经连续线性映射给出一个闭区间。完备极值只可能来自两端与至多两驻点。
     /// 通用生产使用已验证的原坐标角序。
     /// K 为此调用的实际分量位长许可，每片保守 O(K³) 位时间，独占工作 O(K) 位。

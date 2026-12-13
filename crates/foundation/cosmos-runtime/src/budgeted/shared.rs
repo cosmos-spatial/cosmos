@@ -101,6 +101,12 @@ impl<T: BufferElement> PreparedResult<'_, T> {
         Self::finish_batch(results)
     }
 
+    /// 同账移交已检的四份冻结结果，例如面积、余线、孤点和同次绑定的原号目录。
+    /// 前件、逐项来源核对、失败时保留全部责任和返回顺序同三份入口。
+    pub fn finish_four_for_return(results: [Self; 4]) -> core::result::Result<[SharedBuffer<T>; 4], (Error, [Self; 4])> {
+        Self::finish_batch(results)
+    }
+
     /// 按输入顺序原子移交同一账目上的两份已检冻结结果。
     /// 前置清理、取消观察、成功交付与失败保持沿用三结果入口的资源合同。
     pub fn finish_two_for_return(results: [Self; 2]) -> core::result::Result<[SharedBuffer<T>; 2], (Error, [Self; 2])> {

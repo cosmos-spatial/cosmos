@@ -1,6 +1,10 @@
 //! C 查询入口共用现有上下文、只读借用及失败原子输出。
+mod component_locations;
+mod wire_visits;
+mod seed_selection;
 mod location;
 mod nearest;
+mod projection_pair;
 mod relation;
 mod region_ops;
 mod result;
@@ -24,6 +28,17 @@ pub(super) fn check_spans(ctx: *mut Opaque, spans: &[Range<usize>]) -> Result<()
         }
     }
     Ok(())
+}
+
+pub(super) fn operation(value: u32) -> Result<cosmos_api::RegionBooleanOperation> {
+    use cosmos_api::RegionBooleanOperation as Operation;
+    match value {
+        0 => Ok(Operation::Union),
+        1 => Ok(Operation::Intersection),
+        2 => Ok(Operation::Difference),
+        3 => Ok(Operation::SymmetricDifference),
+        _ => Err(crate::status::ARGUMENT),
+    }
 }
 
 pub(super) fn point(value: Point) -> Result<cosmos_api::Point> {

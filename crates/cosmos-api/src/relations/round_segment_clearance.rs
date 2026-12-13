@@ -25,5 +25,8 @@ pub fn round_segment_clearances_with_cancel(
     let control = size_of::<(
         [[&[RoundSegment]; 2]; 3], [u32; 3], [CancellationToken<'_>; 3], [Result<RoundSegmentClearances>; 3],
     )>() as u64;
+    // 输入借用仅统计两切片的并集。此处另计令牌指向的外部状态，令牌值已在上方计入。
+    let control = control.checked_add(cancel.borrowed_state_bytes() as u64)
+        .ok_or_else(|| crate::Error::new(crate::ErrorCode::RepresentationCapacityExceeded))?;
     cosmos_region_boundary_checker::publish_round_segment_clearances([left, right], threshold_nm, cancel, control)
 }

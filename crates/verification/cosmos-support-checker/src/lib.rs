@@ -34,7 +34,7 @@ pub use raw_publish::{
 pub use result::{PublishedSupport, PublishedSource};
 pub use integer_contour::{
     DirectedContour, DirectedFragment, IntegerContours, integer_contour_control_bytes,
-    measure_integer_contours, publish_integer_support, with_integer_contours,
+    measure_integer_contours, publish_integer_support, validate_directed_fragment, with_integer_contours,
 };
 pub use support_intersection::{
     PreparedWireRegionIntersection, prepare_wire_region_curves, prepare_wire_region_intersection,

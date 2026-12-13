@@ -7,7 +7,22 @@ fn output<T>(ctx: *mut Opaque, out: *mut T) -> Result<()> {
     disjoint(&span(ctx.cast::<Context>(), 1)?, &span(out, 1)?)
 }
 
-/// Safety：有效独占上下文及完整句柄输出。任一失败保留原输出。
+// 新增线交路径在存活账中保留完整输出和分派描述符。
+const CONTACT_CONTROL: u64 = CONTROL + size_of::<(
+    Handle, [cosmos_api::RegionRef<'static>; 4], [Result<Parts>; 3],
+)>() as u64;
+
+fn contact_outer(context: &Context, a: &Object, b: &Object) -> Result<u64> {
+    context.has_room()?;
+    context.outer(0, CONTACT_CONTROL)?;
+    context.outer(a.borrowed(Some(b))?, CONTACT_CONTROL)
+}
+
+/// 两个闭区域的交保留面、共边和孤点。含线时只交付共段及其外的共同孤点。
+/// 桥接按常数个物理范围去重，排列和分维代价随候选、事件与数值位长增长。
+/// # Safety
+/// 创建线程独占本 DLL 的存活上下文。完整句柄输出对齐、可写，至返回均与上下文、
+/// 内部存储及其余借用互斥。任一失败保留原输出。
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn cosmos_v1_intersection_all(
     ctx: *mut Opaque, left: Handle, right: Handle, out: *mut Handle,
@@ -18,6 +33,34 @@ pub unsafe extern "C" fn cosmos_v1_intersection_all(
             output(ctx, out)?;
             let a = context.get(left)?;
             let b = context.get(right)?;
+            if let (Object::Wire(wire), Object::AlgebraicRegion(region))
+                | (Object::AlgebraicRegion(region), Object::Wire(wire)) = (a, b)
+            {
+                let outer = contact_outer(context, a, b)?;
+                let value = bridge::intersect_wire_algebraic_all(wire, region, outer, context.cancel()).map_err(kernel)?;
+                let report = Object::Parts(Parts::AlgebraicWireIntersection(value));
+                out.write(context.publish_work(report, CONTACT_CONTROL)?);
+                return Ok(());
+            }
+            let algebraic = match (a, b) {
+                (Object::AlgebraicRegion(x), Object::AlgebraicRegion(y)) => Some((x, y).into()),
+                (Object::Region(x), Object::AlgebraicRegion(y)) => Some((x, y).into()),
+                (Object::AlgebraicRegion(x), Object::Region(y)) => Some((x, y).into()),
+                _ => None,
+            };
+            if let Some(input) = algebraic {
+                // 完整驻留先准入。仅向内核移交它会按实际身份重计的输入和取消状态。
+                const COST: u64 = CONTROL + size_of::<(
+                    Handle, [cosmos_api::AlgebraicOperands<'_>; 3], [Result<Parts>; 3],
+                )>() as u64;
+                context.has_room()?;
+                context.outer(0, COST)?;
+                let outer = context.outer(a.borrowed(Some(b))?, COST)?;
+                let value = bridge::intersect_algebraic_all(input, outer, context.cancel()).map_err(kernel)?;
+                let report = Object::Parts(Parts::AlgebraicIntersection(value));
+                out.write(context.publish_work(report, COST)?);
+                return Ok(());
+            }
             let outer = || {
                 context.has_room()?;
                 context.outer(a.borrowed(Some(b))?, CONTROL)
@@ -35,6 +78,40 @@ pub unsafe extern "C" fn cosmos_v1_intersection_all(
                 _ => return Err(HANDLE),
             }.map_err(kernel)?;
             out.write(context.publish_work(Object::Parts(parts), CONTROL)?);
+            Ok(())
+        })
+    }
+}
+
+/// 取两个区域真边界的交，或一份线集与区域真边界的交。保留解析共段和孤点。
+/// 按常数个存储范围计量，排列成本随实际候选、事件、精确位长和输出增长。
+/// # Safety
+/// 创建线程独占本 DLL 的有效上下文。out 至同步返回对齐、可写一个句柄，
+/// 与上下文、内部存储及其他访问互斥。任何失败保留原输出。
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn cosmos_v1_intersect_boundaries(
+    ctx: *mut Opaque, left: Handle, right: Handle, out: *mut Handle,
+) -> Status {
+    // Safety：按契约独占上下文并核对输出跨度。发布成功前只读两份输入。
+    unsafe {
+        work(ctx, |context| {
+            output(ctx, out)?;
+            let a = context.get(left)?;
+            let b = context.get(right)?;
+            let value = match (a, b) {
+                (Object::Wire(wire), other) | (other, Object::Wire(wire)) => {
+                    let region = other.region_ref()?;
+                    let outer = contact_outer(context, a, b)?;
+                    bridge::intersect_wire_boundary(wire, region, outer, context.cancel())
+                }
+                _ => {
+                    let (left, right) = (a.region_ref()?, b.region_ref()?);
+                    let outer = contact_outer(context, a, b)?;
+                    bridge::intersect_boundaries(left, right, outer, context.cancel())
+                }
+            }.map_err(kernel)?;
+            let report = Object::Parts(Parts::AlgebraicWireIntersection(value));
+            out.write(context.publish_work(report, CONTACT_CONTROL)?);
             Ok(())
         })
     }

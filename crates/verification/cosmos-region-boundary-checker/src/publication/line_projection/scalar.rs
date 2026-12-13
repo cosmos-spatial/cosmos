@@ -94,6 +94,17 @@ impl<'l, 'c> Numbers<'l, 'c> {
     pub(in crate::publication) fn cmp_refs(&mut self, a: &Scalar<'_>, b: &Scalar<'_>) -> Result<Ordering> {
         observe(self.cancel)?;
         if let Some(order) = super::narrow::compare(a.input(), b.input()) { return Ok(order); }
+        self.wide_refs(a, b)
+    }
+
+    /// 事件检查直接比较真实有理中心和两侧独立根项，不经生产的定宽分支。
+    pub(super) fn wide_cmp(&mut self, a: Value<'_>, b: Value<'_>) -> Result<Ordering> {
+        observe(self.cancel)?;
+        let [a, b] = [self.scalar(a)?, self.scalar(b)?];
+        self.wide_refs(&a, &b)
+    }
+
+    fn wide_refs(&mut self, a: &Scalar<'_>, b: &Scalar<'_>) -> Result<Ordering> {
         let rational = [QuadraticRef::rational(&a.center), QuadraticRef::rational(&b.center)];
         let a = radical(a, &rational[0])?;
         let b = radical(b, &rational[1])?;

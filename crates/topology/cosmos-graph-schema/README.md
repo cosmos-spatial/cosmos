@@ -23,13 +23,9 @@ Candidate 只核长度、两个头部和可读布局，返回原始整数。重�
 
 费用取完整新父帧加实际串行子链最大值；底层只消费 RBF05D 五字段投影。两种 View 端点包装实际直接尾返回，没有新增 `?` 传播 Error 槽，故其 H 为参数、起点与完整返回；这一具名精化已获原定义身份批准（任务§9.4）。Source端点链和其他实际传播槽均完整计入。const规划的任何子链未知、加法或乘法溢出均拒绝完整报价；查询不签发资源准入。
 
-验证入口及原始证据说明见 `scripts/rbf-06a/README.md`。生产/GREEN通过仍需主线核证、原定义实际映射及新独立完整CP4后才可标记本项完成。
-
-首次必要GREEN已经通过，两配置均实际运行新lib、crate外schema行为和实际资源宿主；C06A=1289、C_outer=1631、完整宿主E=2920。metadata取得E0506/E0505目标拒绝及同依赖复用正例0。
-
 RBF06B 新增 `Layout::split_initialized_mut`：精确匹配全初始化块长度后，从尾向前以四次 `split_at_mut_checked` 取得 header/s/t/offsets/out 五片；无写入，长度失配为 CandidateRejected，内部起点矛盾为 IIV，成功五片不重叠且覆盖原块。返回寿命只绑定 packed，不能从 Frozen 获得写权限。四个 Option、四个 let-else pair、八个解构切片、最终 P5/完整 Result 均计入新帧。
 
-当前 schema 整体费用纳入此新入口及标准 checked split 完整接口，不固定为旧06A的1289；上段数值仅为该历史候选证据。新费用独立 u128 参考、短/长/空/孤立切分和旧06A直接受影响宿主费用参考随 RBF06B 脚本核验，原有 Source/Candidate 行为矩阵没有重复运行。
+schema 整体费用包含 `Layout::split_initialized_mut` 和受检切分的完整接口。按完整来源重算控制费用，不能把单个辅助函数的布局值当作总费用。
 
 RBF06B 首次必要 Debug/Release 实测 H_split=609、split 完整链=1265，旧 View 链1289仍主导，因此当前整体 G 仍为1289。旧06A直接受影响宿主费用参考真实重跑，C_outer=1631、E=2920保持；相同数值来自新增链后的完整受检计算，没有沿用常量代替新报价。
 
@@ -50,10 +46,7 @@ n=0时N=0，否则N=n+(n−1)，唯一载荷为前N字left_or_source、后N字ri
 `tree/cost/contract.rs` 独立u128核新槽及最终组合，`tests/tree_schema_contract.rs`
 核原值/来源/取消/容量，`tests/tree_support/` 与 `tree_resource_contract.rs` 提供
 两真实范围的完整单owner宿主、实际回收及跨256复制→解码组合。copy算法及两帧直接
-复用原support，不重旧矩阵；执行入口见 `scripts/rbf-07a/README.md`。
-
-本项候选仍待主线核证、原定义实际映射和新的完整独立CP4；不声明已构造树、
-独立Checker、已检结果或静态树/首轮整体完成。
+复用原有的复制支持。源树的构造与独立检查分别由 Producer 和 Checker 负责。
 
 ## RBF09A 真实图顶点标量属性借用
 
@@ -85,9 +78,6 @@ Some(0)/Some(MAX)均合法。首次关联只声明本次列与来源绑定，不
 `E=Ahost+max(C03E<u64>,G,C_property)`、`L=B+E`、`R=L-shortfall`。
 它先规划和new再进入业务取消，helper退出后seal/snapshot；这不是公开SDK入口
 优先级。无动态支取/释放，不把Sealed当作owner回收证据，平台栈/OS/CRT另核。
-
-具名执行入口及原始证据见`scripts/rbf-09a/README.md`；候选须经主线核证、
-原定义实际映射及全新完整独立CP4。本项不交付迁移、重编号、引用/边属性或发布。
 
 RBF09C：`src/edge_property/`按真实Source边域提供全量/部分u64视图；construct负责形状/0与1标记，identity负责含空真实身份，access先resolve再读取。`src/property_presence/`是Vertex与Edge的唯一标记读取、256步验证及四父来源；Edge费用按实际Edge类型完整十四父加G，不借Vertex数值代价。直接消费者是GraphProducer与独立GraphChecker；成功不签来源历史或发布资格。
 
@@ -122,4 +112,4 @@ K 仅需 Sized；返回 Option<u64> 必须在 const/inline const 中消费。任
 
 `renumbered_graph/cost/preflight.rs` 单源复用原布局 H 与六查询 H，完整 Schema 支持先成功，形成 G。`support.rs::usize_get_mut` 是旧标准叶的单源提取；四组件只重导出原 query H，Origins 原完整父数组末项改调原式提取的 query。
 
-上述支持只返回必须在 const/inline const 消费的受控源码控制对象字节包络；未知/受检溢出拒绝，原业务查询、完整来源门槛、布局及签发权限保持。消费者运行期父、输入借用、机器栈和平台内部成本另计。相关有限独立参考与权限证据由 scripts/rbf-graph-preflight 入口执行，不等同最终图 E0 或业务验收。
+上述支持只返回必须在 const/inline const 消费的受控源码控制对象字节包络；未知/受检溢出拒绝，原业务查询、完整来源门槛、布局及签发权限保持。消费者运行期父、输入借用、机器栈和平台内部成本另计。

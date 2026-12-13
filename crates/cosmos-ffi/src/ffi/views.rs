@@ -60,6 +60,11 @@ pub unsafe extern "C" fn cosmos_v1_exact_edge(
     }
 }
 
+fn scalar_control(location: Scalar) -> u64 {
+    let base = CONTROL + 8 * size_of::<bridge::ExactEdge<'_>>() as u64;
+    if location.table == views::wire_visits::TABLE { base + views::wire_visits::VISIT_CONTROL } else { base }
+}
+
 /// Safety：独占上下文及一份对齐可写的标量解释头。
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn cosmos_v1_scalar_info(
@@ -69,7 +74,7 @@ pub unsafe extern "C" fn cosmos_v1_scalar_info(
     unsafe {
         call(ctx, |context| {
             output(ctx, out)?;
-            context.outer(0, CONTROL + 8 * size_of::<bridge::ExactEdge<'_>>() as u64)?;
+            context.outer(0, scalar_control(location))?;
             let value = views::scalar(context.get(location.owner)?, location)?;
             out.write(scalar::info(value));
             Ok(())
@@ -87,13 +92,14 @@ pub unsafe extern "C" fn cosmos_v1_scalar_words(
     unsafe {
         call(ctx, |context| {
             output(ctx, out)?;
+            let control = scalar_control(location);
+            if location.table == views::wire_visits::TABLE { context.outer(0, control)?; }
             let value = views::scalar(context.get(location.owner)?, location)?;
             let coefficient = scalar::coefficient(value, part, index as usize)?;
             let [numerator, denominator] = coefficient.words();
             let numerator_words = u32::try_from(numerator.len()).map_err(|_| LIMIT)?;
             let denominator_words = u32::try_from(denominator.len()).map_err(|_| LIMIT)?;
             let needed = numerator_words.checked_add(denominator_words).ok_or(LIMIT)?;
-            let control = CONTROL + 8 * size_of::<bridge::ExactEdge<'_>>() as u64;
             if !words.is_null() || capacity != 0 {
                 if capacity < needed { return Err(RANGE); }
                 let target = span(words, capacity as usize)?;

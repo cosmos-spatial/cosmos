@@ -15,6 +15,11 @@ mod publication;
 mod point_location;
 mod region_boolean;
 mod round_segment_clearance;
+mod arc_profile;
+mod clearance_bounds;
+mod closed_boxes;
+mod closed_counts;
+mod segment_profile;
 mod run;
 mod source;
 mod walks;
@@ -26,8 +31,38 @@ pub use algebraic::{
     AlgebraicSegment, DiskOffsetAdmission, DiskOffsetCandidate, PublishedAlgebraicRegion,
     PublishedConvexInset, publish_convex_inset,
 };
-pub use algebraic::{AlgebraicOperands,boolean_algebraic_regions};
-pub use algebraic::buffer_published_wire;
+pub use algebraic::{AlgebraicOperands, boolean_algebraic_regions, intersect_ordinary_algebraic};
+pub use algebraic::{PublishedRegionRef, RegionRelation, relate_published_regions};
+pub use algebraic::{RegionSeedSelection, published_region_at_points};
+pub use algebraic::{PublishedRegionConnectivity, RegionPieceComponents, RegionSelection, published_region_connectivity};
+pub use algebraic::{DiskBoundaryHit, RegionDiskTrace};
+pub use algebraic::{RegionRoundSegmentPlacements, RoundSegmentPlacement};
+pub use algebraic::{RegionRoundSegmentTrace, RoundSegmentBoundaryHit};
+pub use algebraic::{DiskBoundaryGap, RegionDiskGaps};
+pub use algebraic::{BoundaryGap, RegionRoundSegmentGaps};
+pub use algebraic::{RegionRoundSupportClearances, RoundSupportBoundaryClearance};
+pub use algebraic::{DiskPlacement, RegionDiskPlacements, RegionComponentLocation, RegionComponentLocations};
+pub use algebraic::{PublishedRegionLocationReport, published_region_location_report};
+pub use algebraic::{PublishedRoundBoundaryReport, published_round_boundary_report};
+pub use algebraic::{clip_wire_algebraic, intersect_wire_algebraic_ordinary};
+pub use algebraic::{intersect_published_boundaries, intersect_wire_published_boundary};
+pub use algebraic::{RegionCoverage, evaluate_published_mixed_chain, published_region_coverage};
+pub use algebraic::{
+    PublishedMixedChainTrace, RegionChainSide, RegionChainSource, RegionChainSpan, RegionChainWrite,
+    trace_published_mixed_chain,
+};
+pub use algebraic::{PublishedRegionCoverageTrace, RegionCoverageSource, RegionCoverageSpan, trace_published_region_coverage};
+
+pub use algebraic::{PublishedWirePartition, WireBoundaryMatch, WireRegionSpan, partition_wire_by_region};
+pub use algebraic::{PublishedWireComponentPartition, WireComponentSpan, partition_wire_components};
+pub use algebraic::{PublishedWireSourcePartition, WireSourceSpan, trace_wire_sources};
+pub use algebraic::{PublishedWireSourceOrder, WireSourceVisit, WireVisitBoundary};
+pub use algebraic::{PublishedWireVisitReport, published_wire_visits};
+pub use algebraic::{buffer_published_wire, publish_round_union};
+pub use algebraic::{boolean_round_batches, intersect_round_batches_ordinary};
+pub use algebraic::{PublishedRoundIntersectionTrace, RoundIntersectionCurve, RoundIntersectionPoint, trace_round_batches_intersection};
+pub use algebraic::{PublishedRoundUnionTrace, RoundBoundarySpan, trace_published_round_union};
+pub use algebraic::{PublishedRoundBooleanTrace, RoundBooleanSpan, RoundBoundarySources, trace_round_batches_boolean};
 pub use algebraic::buffer_published_points;
 pub use algebraic::{GridArithmetic, GridScalar};
 pub use algebraic::{AlgebraicDistanceSource, AlgebraicMetricDistanceNm, AlgebraicMetricExpression,
@@ -43,12 +78,14 @@ pub use disk_contacts::{Disk, DiskContact, DiskContactCost, DiskContacts, publis
 pub use publication::publish_disk_union;
 pub use publication::similarity::{RegionSimilarity, RegionSimilarityCost, SimilarityOrientation, transform_published_region};
 pub use publication::line_projection::{
-    LineProjectionCost, LineProjectionFrame, LineProjectionFrameView, ProjectedInterval,
-    PublishedLineProjection, project_published_region, project_published_wire,
+    closest_projection_span, compare_projection_gap, intersect_projections, reframe_projection, unite_projections,
+    LineProjectionCost, LineProjectionFrame, LineProjectionFrameView, ProjectedInterval, ProjectionGap,
+    ProjectionPart, PublishedLineProjection, project_ordinary_parts, project_published_region, project_published_wire, project_wire_parts,
 };
+pub use publication::wire_runs::{PublishedWireSourceRuns, WireRunMembership};
 pub use publication::measure::{
-    MeasureCost, MeasureInterval, MeasureUnit, PublishedRegionMeasure, PublishedWireLength,
-    measure_published_region, measure_published_wire,
+    MeasureCost, MeasureInterval, MeasureUnit, PublishedRegionMeasure, PublishedWireLength, WireLengthScope,
+    measure_algebraic_curves, measure_algebraic_region, measure_projection, measure_published_contacts, measure_published_region, measure_published_wire,
 };
 pub use point_location::{RegionPointLocation, RegionPointLocationCost, RegionPointLocations,
     locate_filled_contours_batch, locate_region, locate_region_batch};
@@ -63,6 +100,48 @@ pub use publication::{
     publish_region, region_publication_allocation_bytes,
 };
 pub use run::{CheckedRegionBoundaryNumbering, verify_region_boundary_numbering};
+pub use arc_profile::{
+    ArcClearanceKnot, ArcClearanceParameter, ArcClearanceProfile, ArcParameterParts,
+    publish_arc_clearance_profile,
+};
+pub use segment_profile::{
+    RoundSupportContact, RoundSupportContacts, publish_round_support_contacts,
+    RoundSupportComponents, RoundSupportConnectivity, publish_round_support_components,
+    publish_round_support_interior_components,
+    RoundSupportClearance, RoundSupportClearances, publish_round_support_clearances,
+    RouteClearanceProfile, RouteDomain, RouteKnot, RouteParameter, RoutePiece, RoutePosition,
+    RouteFeasible, RouteInterval, RouteLocation,
+    RouteNearest, RouteNearestInterval, RouteVisit,
+    RouteFeasibleNearest, RouteOptimalInterval,
+    RouteClearanceHit, RouteClearanceHits,
+    RoutePadClearanceHits, RoutePadTarget,
+    RouteRoundClearanceHits,
+    RouteMarginProfile, RouteStates,
+    publish_route_margin_profile,
+    publish_route_clearance_hits,
+    publish_route_pad_clearance_hits,
+    publish_route_round_clearance_hits,
+    publish_route_nearest_to,
+    publish_route_clearance_profile,
+    CircularNearestPositions, CircularSource, publish_circular_nearest_positions,
+    CircularNearestSources, publish_circular_nearest_among,
+    SegmentNearestPositions, publish_segment_nearest_positions,
+    SegmentNearestSources, publish_segment_nearest_among,
+    CircleTraversal, CircleClearanceMap, CircleFeasibleParameters, publish_circle_obstacle_map,
+    ArcClearanceEvent, ArcClearanceMap, ArcFeasibleInterval, ArcFeasibleParameters,
+    publish_arc_clearance_map, publish_arc_obstacle_map, publish_segment_obstacle_map,
+    ClearanceCondition, ClearanceRule, ArcFeasibleNearest, CircleFeasibleNearest, FeasibleNearest, FeasibleSteps, FeasibleWindow, NearestSteps,
+    SegmentInterval as FeasibleInterval, SegmentParameters as FeasibleParameters,
+    ClearanceFeet, ClearanceFoot, ClearanceFootKind, NearestSupports,
+    RoundClearanceHits, RoundClearanceTarget,
+    NearestRoundSupports, RoundSupport,
+    ClearanceLocation, ClearancePoint, ClearanceStates, clearance_foot_grid_indices, clearance_grid_indices,
+    ClearanceChange, ClearanceCounts, SegmentEvent as ClearanceEvent, SegmentMap as ClearanceMap,
+    ClearanceMapCost, ClearanceTarget,
+    ClearanceObstacle, ClearanceSupport,
+    ClearanceKnot, ClearanceParameter, ClearanceParameterParts, ClearanceProfile,
+    publish_segment_clearance_map, publish_segment_clearance_profile,
+};
 pub use region_boolean::{
     DirectedFragment, publish_integer_contours,
     boolean_published_regions, boundary_support_published_region, contact_curves_published_regions, difference_published_segments, intersect_published_segments, intersection_dimension_published_regions,

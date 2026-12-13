@@ -1,12 +1,16 @@
-use super::{QUERY_CONTROL, capacity_bytes, check_spans, reserve};
+mod coverage;
+mod mixed;
+
+use super::{QUERY_CONTROL, capacity_bytes, check_spans, operation, reserve};
 use crate::{
     abi::{Handle, MAX_POINTS, Rational},
     context::Context,
     ffi::{Opaque, work, span, with_input},
     object::Object,
-    status::{ARGUMENT, HANDLE, LIMIT, Result, Status, kernel},
+    parts::Parts,
+    status::{ARGUMENT, HANDLE, INTERNAL, LIMIT, Result, Status, kernel},
 };
-use cosmos_api::{IntegerSign, LineProjectionFrame, Region, RegionInstruction, RegionSimilarity,
+use cosmos_api::{IntegerSign, LineProjectionFrame, Region, RegionInstruction, RegionRef, RegionSimilarity,
     SimilarityOrientation, bridge::{self, MaterialBooleanOperation as Operation, RationalInputLimbs}};
 use std::mem::{size_of, size_of_val};
 
@@ -18,14 +22,19 @@ pub(crate) struct Step {
     reserved: u32,
 }
 
-fn operation(value: u32) -> Result<Operation> {
-    match value {
-        0 => Ok(Operation::Union),
-        1 => Ok(Operation::Intersection),
-        2 => Ok(Operation::Difference),
-        3 => Ok(Operation::SymmetricDifference),
-        _ => Err(ARGUMENT),
-    }
+/// 仅供接受普通与代数材料的入口。原普通区域入口继续使用 get_region。
+fn material(context: &Context, handle: Handle) -> Result<RegionRef<'_>> {
+    context.get(handle)?.region_ref()
+}
+
+/// 混合链与分层选择统一转交有效行及几何借用。登记覆盖量只按物理并集移交，
+/// 不能改变逻辑位置和权重。原始 C 行与转换表的容量余量继续留在外层。
+fn mixed_outer<T>(context: &Context, handles: impl Iterator<Item = Handle>, rows: &Vec<T>, live: u64) -> Result<u64> {
+    let (resident, covered) = context.region_batch_outer::<true>(
+        handles, live.checked_add(capacity_bytes(rows)).ok_or(LIMIT)?,
+    )?;
+    resident.checked_sub(covered)
+        .and_then(|v| v.checked_sub(size_of_val(rows.as_slice()) as u64)).ok_or(INTERNAL)
 }
 
 fn get_region(context: &Context, handle: Handle) -> Result<&Region> {
@@ -53,7 +62,7 @@ pub unsafe extern "C" fn cosmos_v1_boolean_many(
                 let mut inputs = reserve(context, count, control + source)?;
                 for &operand in operands { context.check_cancel()?; inputs.push(get_region(context, operand)?); }
                 let converted = size_of_val(inputs.as_slice()) as u64;
-                let (outer, covered) = context.region_batch_outer(
+                let (outer, covered) = context.region_batch_outer::<false>(
                     operands.iter().copied(), control + source + capacity_bytes(&inputs),
                 )?;
                 // 内核将有效输入目录和几何计入借用。仅从外层移交这两段目录的实际前缀。
@@ -89,7 +98,7 @@ pub unsafe extern "C" fn cosmos_v1_region_chain(
                 }
                 let converted = size_of_val(inputs.as_slice()) as u64;
                 let handles = std::iter::once(seed).chain(steps.iter().map(|step| step.operand));
-                let (outer, covered) = context.region_batch_outer(handles, control + source + capacity_bytes(&inputs))?;
+                let (outer, covered) = context.region_batch_outer::<false>(handles, control + source + capacity_bytes(&inputs))?;
                 bridge::region_chain(initial, &inputs, source + converted, outer - source - converted, covered, context.cancel()).map_err(kernel)
             })?;
             out.write(context.publish_work(Object::Region(value), control)?);
@@ -152,15 +161,85 @@ pub unsafe extern "C" fn cosmos_v1_project(
         work(ctx, |context| {
             observed_parameters(ctx, context, owner, records, words, count, out, |object, [x, y, a, b], outer, cancel| {
                 let frame = LineProjectionFrame::from_limbs([x, y], [a, b]);
-                let value = match object {
-                    Object::Region(region) => bridge::project_region(region, frame, outer, cancel),
-                    Object::Wire(wire) => bridge::project_wire(wire, frame, outer, cancel),
-                    _ => return Err(HANDLE),
-                };
-                value.map(Object::Projection).map_err(kernel)
+                project_object(object, frame, outer, cancel).map(Object::Projection)
             })
         })
     }
+}
+
+/// @brief 在同一条直线上精确换帧，允许反向。成功返回新的自持投影，失败不写回。
+/// @complexity n 段需 O(n+1) 次精确运算，另计输入位长和结果字数。
+/// # Safety
+/// 创建线程独占本 DLL 的存活上下文。四个有理描述和完整幅值数组分别来自单一分配，
+/// 已初始化且只读。输出可写一个句柄。上述各区间对齐、互斥并与上下文及内部存储
+/// 分离，调用方维持这些前件到返回。
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn cosmos_v1_projection_reframe(
+    ctx: *mut Opaque, owner: Handle, records: *const Rational, words: *const u32,
+    count: u32, out: *mut Handle,
+) -> Status {
+    // Safety：独占上下文和参数的借用仅限本次调用。范围与成本先检查，注册成功才写回。
+    unsafe {
+        work(ctx, |context| {
+            observed_parameters(ctx, context, owner, records, words, count, out, |object, [x, y, a, b], outer, cancel| {
+                let Object::Projection(source) = object else { return Err(HANDLE); };
+                let frame = LineProjectionFrame::from_limbs([x, y], [a, b]);
+                bridge::reframe_projection(source, frame, outer, cancel).map(Object::Projection).map_err(kernel)
+            })
+        })
+    }
+}
+
+fn project_object(
+    object: &Object, frame: LineProjectionFrame<'_>, outer: u64, cancel: cosmos_api::CancellationToken<'_>,
+) -> Result<cosmos_api::LineProjection> {
+    use bridge::ProjectionPart as Part;
+    let one = |part| bridge::project_part(part, frame, outer, cancel);
+    match object {
+        Object::Region(region) => bridge::project_region(region, frame, outer, cancel),
+        Object::Wire(wire) => bridge::project_wire(wire, frame, outer, cancel),
+        Object::Point(point) => one(Part::Point(*point)),
+        Object::PointSet(points) => one(Part::PointSet(points)),
+        Object::ContactCurves(curves) => one(Part::ContactCurves(curves)),
+        Object::IsolatedPoints(points) => one(Part::IsolatedPoints(points)),
+        Object::WireIsolatedPoints(points) => one(Part::WireIsolatedPoints(points)),
+        Object::Parts(report) => {
+            let outer = report_outer(report, outer)?;
+            match report {
+                Parts::RegionIntersection(value) => bridge::project_ordinary(value, frame, outer, cancel),
+                Parts::WireIntersection(value) => bridge::project_wire_intersection(value, frame, outer, cancel),
+                Parts::Inset(_) | Parts::AlgebraicIntersection(_) | Parts::AlgebraicWireIntersection(_) => return Err(HANDLE),
+            }
+        }
+        _ => return Err(HANDLE),
+    }.map_err(kernel)
+}
+
+/// observed_parameters 扣掉完整 Parts，原生入口只重计分项本体。补回未被覆盖的包裹与对齐。
+fn report_outer(report: &Parts, outer: u64) -> Result<u64> {
+    let inline = match report {
+        Parts::RegionIntersection(v) =>
+            size_of_val(v.area()) + size_of_val(v.contact_curves()) + size_of_val(v.isolated_points()),
+        Parts::WireIntersection(v) => size_of_val(v.curves()) + size_of_val(v.isolated_points()),
+        Parts::Inset(_) | Parts::AlgebraicIntersection(_) | Parts::AlgebraicWireIntersection(_) => return Err(HANDLE),
+    };
+    let rest = size_of_val(report).checked_sub(inline).ok_or(crate::status::INTERNAL)?;
+    outer.checked_add(rest as u64).ok_or(LIMIT)
+}
+
+#[cfg(test)]
+#[path = "projection_tests.rs"]
+mod projection_tests;
+
+const PARAMETER_CONTROL: u64 = QUERY_CONTROL + (4 * size_of::<Rational>() + size_of::<Handle>()) as u64;
+
+// 解析前仍持有原对象和完整外部字表。仅在调用已承担这两份借用的内核时移交。
+fn parameter_budget(context: &Context, object: &Object, count: usize) -> Result<(u64, u64)> {
+    let words = count.checked_mul(size_of::<u32>()).ok_or(LIMIT)? as u64;
+    let live = PARAMETER_CONTROL.checked_add(words).ok_or(LIMIT)?;
+    context.outer(0, live)?;
+    let outer = context.outer(object.borrowed(None)?, PARAMETER_CONTROL)?;
+    Ok((live, outer))
 }
 
 /// Safety：C 前件保证实际读写区间，函数在创建借用前验证各范围及互斥。
@@ -173,15 +252,13 @@ unsafe fn observed_parameters(
     check_spans(ctx, &[span(records, 4)?, span(words, count)?, span(out, 1)?])?;
     context.has_room()?;
     let object = context.get(owner)?;
-    let control = QUERY_CONTROL + (4 * size_of::<Rational>() + size_of::<Handle>()) as u64;
-    let outer = context.outer(object.borrowed(None)?, control)?;
+    let (live, outer) = parameter_budget(context, object, count)?;
     // Safety：字段描述与幅值表完整有效，与输出互斥。内核已自行计入全部幅值字。
     let value = unsafe {
         with_input(records, 4, |records| {
             with_input(words, count, |words| execute(object, parameters(records, words)?, outer, context.cancel()))
         })
     }?;
-    let live = control + (count * size_of::<u32>()) as u64;
     // Safety：已校验的一份互斥句柄输出。成功发布之前不写。
     unsafe { out.write(context.publish_work(value, live)?) };
     Ok(())
@@ -202,7 +279,19 @@ pub unsafe extern "C" fn cosmos_v1_measure(
             let outer = context.outer(object.borrowed(None)?, control)?;
             let value = match object {
                 Object::Region(region) => bridge::measure_region(region, width_bits, outer, context.cancel()).map(Object::RegionMeasure),
+                Object::AlgebraicRegion(region) => bridge::measure_algebraic_region(
+                    region, width_bits, outer, context.cancel(),
+                ).map(Object::RegionMeasure),
                 Object::Wire(wire) => bridge::measure_wire(wire, width_bits, outer, context.cancel()).map(Object::WireLength),
+                Object::Projection(value) => bridge::measure_projection(
+                    value, width_bits, outer, context.cancel(),
+                ).map(Object::WireLength),
+                Object::ContactCurves(curves) => bridge::measure_contact_curves(
+                    curves, width_bits, outer, context.cancel(),
+                ).map(Object::WireLength),
+                Object::ErosionCurves(curves) => bridge::measure_algebraic_curves(
+                    curves, width_bits, outer, context.cancel(),
+                ).map(Object::WireLength),
                 _ => return Err(HANDLE),
             }.map_err(kernel)?;
             out.write(context.publish_work(value, control)?);

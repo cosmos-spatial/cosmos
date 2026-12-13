@@ -1,4 +1,4 @@
-use super::{QUERY_CONTROL, capacity_bytes, check_spans, point, points, reserve};
+use super::{QUERY_CONTROL, component_locations, capacity_bytes, check_spans, point, points, reserve};
 use crate::{
     abi::{Contour, Handle, MAX_FRAGMENTS, MAX_POINTS, Point},
     ffi::{Opaque, work, span, with_input},
@@ -45,11 +45,24 @@ pub unsafe extern "C" fn cosmos_v1_locate_batch(
         work(ctx, |context| {
             let count = count as usize;
             if count > MAX_POINTS { return Err(LIMIT); }
-            check_spans(ctx, &[span(input, count)?, span(out, count)?])?;
+            let raw = span(input, count)?;
+            let buffers = (raw.len() + count) as u64;
+            check_spans(ctx, &[raw, span(out, count)?])?;
             let object = context.get(owner)?;
+            if let Object::AlgebraicRegion(_) = object {
+                let live = component_locations::CONTROL + buffers;
+                context.outer(0, live)?;
+                if count == 0 { return context.check_cancel(); }
+                let staged = with_input(input, count, |q| component_locations::classify(context, object, q, live))?;
+                context.check_cancel()?;
+                // 整批转换完成，非空输出与临时表分离。此后不再有可失败的逐点计算。
+                staged.as_ptr().copy_to_nonoverlapping(out, count);
+                return Ok(());
+            }
             let Object::Region(region) = object else { return Err(HANDLE); };
+            let live = QUERY_CONTROL + buffers;
+            context.outer(0, live)?;
             let result = with_input(input, count, |input| {
-                let live = QUERY_CONTROL + (size_of_val(input) + count) as u64;
                 let points = points(context, input, live)?;
                 let tail = capacity_bytes(&points) - size_of_val(points.as_slice()) as u64;
                 let outer = context.outer(object.borrowed(None)?, live + tail)?;

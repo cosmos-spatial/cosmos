@@ -1,6 +1,6 @@
 # cosmos-diagnostics
 
-当前Experimental实现包含有限自持事实、固定UTF-8记录形成及safe终止事实报告，并保留预形成字节的unsafe具名动态Release UCRT后端。支持 `x86_64-pc-windows-msvc`，拒绝其他target和 `crt-static`；2026-11-07已通过原定义完整实际映射和新独立完整终审，全部发现项关闭，见共享机制任务包§20。生产正常依赖仅core和cosmos-foundation，Runtime只用于验证。
+本模块保存有限的诊断事实，生成固定容量的 UTF-8 记录，并通过动态链接的 Release UCRT 写出。支持 `x86_64-pc-windows-msvc`，拒绝其他目标与 `crt-static`。生产依赖为 `core` 和 `cosmos-foundation`，检查宿主使用 Runtime。
 
 `form_failure_record` 只借出成功前缀，`report_terminal_failure` 自行形成记录后至多调用一次后端。原Error及必要清理仍由真实终止消费者保持，事实真实性和最终边界一次调用是提供者职责。safe事实调用者不承担隐藏FILE/全局缓冲的证明责任。unsafe低层的真正Safety包括CRT/appstate、对象/缓冲/同步I/O关联寿命、范围、别名和上下文共同不变量；稳定new-mode=0、兼容UTF-8窄binary及配置稳定另列输出/恢复支持。CRT可按合同调用宿主处理器，库不注册或主动引入回调；单次query=0不证明全期支持条件。
 
@@ -33,6 +33,6 @@
 
 本机制的具名完成不代三个最终消费者的事实来源、清理/发布、完整入口E0或机器栈。
 
-2026-11-07首次 `green-20261101-a/initial` 实际布局：Facts336、Input112、Resource96、NumberFact16、Cursor32、Line136字节。完整独参一致，L_text4668、Q_form1744/C_form6412、Q_report3859/C_report8527；查询运行时只返回固定Option。验证宿主H1222、静态9749、Runtime703、E10452；B=0仍完整计事实本体和Resource右值。Debug/Release各13个新单元及一个真实场景通过，1885/1923、1922→1874和原四容量实测通过；原始逐槽H/Q与双流见脚本证据目录。存在三条非阻断编译告警（两处p别名命名、一处未用ErrorStage导入），未做格式治理或无变重复验证。
+受控费用包含记录的形成与写出。输入借用为零时，仍计入事实本体与资源字段的临时值。记录的起止标记属于版本化字节格式，解析方应保留完整的标记边界。
 
 诊断在区分正常取消和其他失败时分别读取原始错误码与清理错误码。两者始终保留各自的含义，诊断准备失败无法替代实际业务错误。

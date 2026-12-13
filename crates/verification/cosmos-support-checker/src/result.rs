@@ -47,6 +47,16 @@ impl PublishedSupport {
         Ok([first, end])
     }
 
+    /// O(1) 读取已核轮廓的连续展平来源范围，越界返回 None。
+    /// 每条轮廓非空，后一轮廓的首号或来源总数正好是本轮廓的尾后号。
+    pub fn contour_source_range(&self, index: usize) -> Option<core::ops::Range<usize>> {
+        let data = self.payload();
+        let (first, _) = data.contour(index).ok()?;
+        let next = index.checked_add(1)?;
+        let end = if next == self.contour_count() { self.source_count() } else { data.contour(next).ok()?.0 };
+        Some(first..end)
+    }
+
     /// 将展平来源定位到原轮廓和片段，并按原开闭合同读邻接。O(log C)，C 为轮廓数。
     pub fn source(&self, index: usize) -> Option<PublishedSource> {
         if index >= self.shape.sources { return None; }

@@ -36,6 +36,44 @@ impl Grid {
     pub const fn origin_nm(self) -> [i64; 2] { self.origin_nm }
     pub const fn pitch_nm(self) -> u32 { self.pitch_nm }
 
+    /// 将一个精确行程点显式转换为最近格号。正负半格取偶数格号。
+    pub fn clearance_indices(self, point: crate::ClearancePoint) -> Result<[i64; 2]> {
+        self.clearance_indices_with_cancel(point, CancellationToken::empty())
+    }
+
+    /// @brief 单点平台转换。位置与阈值仍由原始精确行程解释。
+    /// @post 格号或格点坐标超出 i64 返回 CoordinateOutOfRange。错误或取消不交付部分坐标。
+    /// @complexity 每轴最多 35 次半格比较，独占受控数值区，不按格数申请。
+    pub fn clearance_indices_with_cancel(
+        self, point: crate::ClearancePoint, cancel: CancellationToken<'_>,
+    ) -> Result<[i64; 2]> {
+        let outer = size_of::<(
+            [Self; 4], [crate::ClearancePoint; 4], [CancellationToken<'_>; 4], [Result<[i64; 2]>; 4],
+        )>() as u64;
+        cosmos_region_boundary_checker::clearance_grid_indices(
+            point, self.origin_nm, self.pitch_nm, cancel, outer,
+        )
+    }
+
+    /// 将有限最近足点显式转换为两轴格号，半格取偶。
+    pub fn clearance_foot_indices(self, foot: crate::ClearanceFoot) -> Result<[i64; 2]> {
+        self.clearance_foot_indices_with_cancel(foot, CancellationToken::empty())
+    }
+
+    /// @brief 按真实足点计算最近格号，完成独立的半格检查后返回。
+    /// @post 格号或格点坐标超出 i64 返回 CoordinateOutOfRange，不交付部分结果。
+    /// @complexity 每轴至多 35 次比较，单调用复用一份独占数值区。
+    pub fn clearance_foot_indices_with_cancel(
+        self, foot: crate::ClearanceFoot, cancel: CancellationToken<'_>,
+    ) -> Result<[i64; 2]> {
+        let outer = size_of::<(
+            [Self; 4], [crate::ClearanceFoot; 4], [CancellationToken<'_>; 4], [Result<[i64; 2]>; 4],
+        )>() as u64;
+        cosmos_region_boundary_checker::clearance_foot_grid_indices(
+            foot, self.origin_nm, self.pitch_nm, cancel, outer,
+        )
+    }
+
     /// 将任意格号解释为整纳米坐标。坐标超出 i64 时返回 CoordinateOutOfRange。
     pub fn position_nm(self, indices: [i64; 2]) -> Result<[i64; 2]> {
         let convert = |axis: usize| i64::try_from(i128::from(self.origin_nm[axis])

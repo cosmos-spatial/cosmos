@@ -13,5 +13,5 @@ pub use ledger::{resource_entry_control_cost, resource_entry_static_control_cost
 pub use ledger_snapshot::LedgerSnapshot;
 pub use ledger_state::LedgerState;
 pub use budgeted::{BudgetedBuffer, PreparedResult, two_buffer_control_cost, compact_control_cost, shared_result_control_cost, shared_result_query_planning_control_cost};
-pub use budgeted::{three_shared_results_control_cost, two_shared_results_control_cost};
+pub use budgeted::{four_shared_results_control_cost, three_shared_results_control_cost, two_shared_results_control_cost};
 pub use budgeted::BudgetedScratch;

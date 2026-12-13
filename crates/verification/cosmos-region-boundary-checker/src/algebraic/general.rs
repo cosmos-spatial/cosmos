@@ -1,4 +1,5 @@
 //! 从有理载体及二次端点构造一般精确圆盘外扩。
+mod boundary_trace;
 mod buffer;
 mod boolean;
 mod check;
@@ -23,8 +24,38 @@ mod tests;
 
 pub use view::{AlgebraicArcView, AlgebraicBoundaryPieceView, AlgebraicRationalView, AlgebraicScalarPart,
     AlgebraicScalarView, AlgebraicSegmentView};
-pub use boolean::{AlgebraicOperands,boolean_algebraic_regions};
-pub use wire_buffer::buffer_published_wire;
+pub use boolean::{AlgebraicOperands, boolean_algebraic_regions, intersect_ordinary_algebraic};
+pub use boolean::{PublishedRegionRef, RegionRelation, relate_published_regions};
+pub use boolean::{RegionSeedSelection, published_region_at_points};
+pub use boolean::{PublishedRegionConnectivity, RegionPieceComponents, RegionSelection, published_region_connectivity};
+pub use boolean::{DiskBoundaryHit, RegionDiskTrace};
+pub use boolean::{RegionRoundSegmentPlacements, RoundSegmentPlacement};
+pub use boolean::{RegionRoundSegmentTrace, RoundSegmentBoundaryHit};
+pub use boolean::{DiskBoundaryGap, RegionDiskGaps};
+pub use boolean::{BoundaryGap, RegionRoundSegmentGaps};
+pub use boolean::{RegionRoundSupportClearances, RoundSupportBoundaryClearance};
+pub use boolean::{DiskPlacement, RegionDiskPlacements, RegionComponentLocation, RegionComponentLocations};
+pub use boolean::{PublishedRegionLocationReport, published_region_location_report};
+pub use boolean::{PublishedRoundBoundaryReport, published_round_boundary_report};
+pub use boolean::{clip_wire_algebraic, intersect_wire_algebraic_ordinary};
+pub use boolean::{intersect_published_boundaries, intersect_wire_published_boundary};
+pub use boolean::{RegionCoverage, evaluate_published_mixed_chain, published_region_coverage};
+pub use boolean::{
+    PublishedMixedChainTrace, RegionChainSide, RegionChainSource, RegionChainSpan, RegionChainWrite,
+    trace_published_mixed_chain,
+};
+pub use boolean::{PublishedRegionCoverageTrace, RegionCoverageSource, RegionCoverageSpan, trace_published_region_coverage};
+
+pub use boolean::{PublishedWirePartition, WireBoundaryMatch, WireRegionSpan, partition_wire_by_region};
+pub use boolean::{PublishedWireComponentPartition, WireComponentSpan, partition_wire_components};
+pub use boolean::{PublishedWireSourcePartition, WireSourceSpan, trace_wire_sources};
+pub use boolean::{PublishedWireSourceOrder, WireSourceVisit, WireVisitBoundary};
+pub use boolean::{PublishedWireVisitReport, published_wire_visits};
+pub use wire_buffer::{buffer_published_wire, publish_round_union};
+pub use wire_buffer::{boolean_round_batches, intersect_round_batches_ordinary};
+pub use wire_buffer::{PublishedRoundIntersectionTrace, RoundIntersectionCurve, RoundIntersectionPoint, trace_round_batches_intersection};
+pub use wire_buffer::{PublishedRoundUnionTrace, RoundBoundarySpan, trace_published_round_union};
+pub use wire_buffer::{PublishedRoundBooleanTrace, RoundBooleanSpan, RoundBoundarySources, trace_round_batches_boolean};
 pub use point_buffer::buffer_published_points;
 pub use grid::{GridArithmetic, GridScalar};
 pub use erosion::{PublishedErosion,PublishedErosionCurves,PublishedErosionPoints,erode_published_region};
@@ -113,6 +144,16 @@ fn prepare_positive_blocks<'l>(
     geometry:&mut geometry::Geometry<'l, '_>,fragments:&generate::Fragments<'l>,
     ledger:&'l ResourceLedger,cancel:CancellationToken<'_>,
 ) -> Result<cosmos_runtime::PreparedResult<'l,u32>> {
+    with_prepared_boundary(geometry,fragments,ledger,cancel,|_,_,_,_,ready| Ok(ready))
+}
+
+/// 只在冻结的规范片与游程、真实后继和实际覆盖全部核对之后，允许同账消费来源。
+fn with_prepared_boundary<'l,T>(
+    geometry:&mut geometry::Geometry<'l, '_>,fragments:&generate::Fragments<'l>,
+    ledger:&'l ResourceLedger,cancel:CancellationToken<'_>,
+    consume: impl FnOnce(&geometry::Geometry<'l, '_>, &events::Arrangement<'l>,
+        &topology::Boundary<'l>, &topology::Runs<'l>, cosmos_runtime::PreparedResult<'l,u32>) -> Result<T>,
+) -> Result<T> {
     let construct=cancel_at(ErrorStage::CandidateConstruction);
     let validate=cancel_at(ErrorStage::CandidateValidation);
     let arrangement = events::Arrangement::construct(geometry,fragments,ledger).map_err(construct)?;
@@ -121,7 +162,9 @@ fn prepare_positive_blocks<'l>(
     coverage.verify(geometry,&arrangement,fragments,ledger).map_err(validate)?;
     let boundary = topology::Boundary::extract(&arrangement,&coverage,ledger,cancel).map_err(construct)?;
     let runs=topology::Runs::coalesce(geometry,fragments,&arrangement,&coverage,&boundary,ledger).map_err(construct)?;
-    packing::prepare(geometry,fragments,&arrangement,&coverage,&boundary,&runs,ledger).map_err(construct)
+    let ready = packing::prepare(geometry,fragments,&arrangement,&coverage,&boundary,&runs,ledger)
+        .map_err(construct)?;
+    consume(geometry,&arrangement,&boundary,&runs,ready)
 }
 
 fn controls() -> Result<u64> {

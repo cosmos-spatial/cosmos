@@ -1,7 +1,7 @@
 //! 两侧真闭片段的常数个候选。端点、内点法向和相交分别处理。
 mod intersection;
 mod normal;
-mod projection;
+pub(super) mod projection;
 
 use super::{Search, arena::Arena, feature::{self, Edge, Feature, Point}, scalar::Scalar};
 use cosmos_foundation::Result;

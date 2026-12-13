@@ -75,6 +75,41 @@ fn two_results_require_the_same_ledger_and_release_together() {
 }
 
 #[test]
+fn four_results_reject_a_foreign_directory_then_preserve_order_and_owners() {
+    let control = crate::four_shared_results_control_cost::<u32>().unwrap();
+    let extra = control + 16 + 4 * control_bytes();
+    let a = ledger(extra);
+    let b = ledger(extra);
+    let prepared = [
+        prepare(frozen(&a, 1, &[11])), prepare(frozen(&a, 1, &[22])),
+        prepare(frozen(&a, 1, &[33])), prepare(frozen(&b, 1, &[44])),
+    ];
+    let before = [a.snapshot(), b.snapshot()];
+    let receipts = prepared.each_ref().map(responsibilities);
+    let mut intact = match PreparedResult::finish_four_for_return(prepared) {
+        Err((e,owners)) => {
+            assert_eq!(e.code, ErrorCode::InternalInvariantViolation);
+            owners
+        }
+        Ok(_) => panic!("第四份目录的账目不同"),
+    };
+    assert_eq!(before,[a.snapshot(), b.snapshot()]);
+    assert_eq!(receipts,intact.each_ref().map(responsibilities));
+    intact[3] = prepare(frozen(&a,1,&[44]));
+    b.seal().unwrap();
+    let addresses = intact.each_ref().map(|item| item.as_slice().as_ptr());
+    let mut want = a.snapshot();
+    want.state = LedgerState::ClosedWithResult;
+    let result = match PreparedResult::finish_four_for_return(intact) {
+        Ok(owners) => owners,
+        Err((e,_)) => panic!("四份同账移交失败 {:?}",e.code),
+    };
+    assert_eq!(a.snapshot(),want);
+    assert_eq!(result.each_ref().map(|item| item.as_slice().as_ptr()),addresses);
+    assert_eq!(result.each_ref().map(|item| item.as_slice()[0]),[11,22,33,44]);
+}
+
+#[test]
 fn three_results_close_once_and_keep_exact_payload_owners() {
     let (shared, addresses) = {
         let ledger = ledger(8 + 3 * control_bytes());

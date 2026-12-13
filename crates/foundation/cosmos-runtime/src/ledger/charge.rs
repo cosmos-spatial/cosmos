@@ -78,7 +78,7 @@ impl ResourceLedger {
         Ok(())
     }
 
-    /// 两份或三份共享结果的唯一收口。全部费用和来源核验成功前不消费任何责任。
+    /// 两至四份共享结果统一在此关闭。全部费用和来源核验成功前不消费任何责任。
     /// 每对费用依次为原载荷和共享控制，只有零载荷允许缺少费用责任。
     pub(crate) fn close_with_results<const N: usize>(&self, charges: [ResultChargePair<'_, '_>; N]) -> Result<()> {
         let invariant = || Error::new(ErrorCode::InternalInvariantViolation);

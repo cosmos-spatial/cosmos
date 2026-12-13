@@ -1,10 +1,17 @@
 pub(super) mod boolean;
+pub(super) mod mixed_chain_trace;
 pub(super) mod ordinary_intersection;
 pub(super) mod point_buffer;
 pub(super) mod polygon_minkowski;
 pub(super) mod region_batch;
+pub(super) mod region_coverage_trace;
 pub(super) mod region_similarity;
+pub(super) mod round_boolean_trace;
+pub(super) mod round_origins;
+pub(super) mod round_trace;
+pub(super) mod round_union;
 pub(super) mod triangulation;
 pub(super) mod wire_intersection;
 pub(super) mod wire_network;
 pub(super) mod wire_region;
+pub(super) mod wire_algebraic;

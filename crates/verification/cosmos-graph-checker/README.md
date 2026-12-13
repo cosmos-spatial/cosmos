@@ -6,7 +6,7 @@ RBF09B 的 `endpoint_renumbering/` 只检查两张已经存在的真实有向多
 
 `endpoint_renumbering/contract/` 全部仅 cfg(test)：`host.rs` 定义 Plan/Outcome 和六独立列加完整 state 的三 owner 宿主；`host_cost.rs` 计十个完整新父、Qtoken 和显补实际 Q03B 的 K。两张 q 同时保活，单个位图在两次完整排列检查之间重新 loan/prepare/reset；每次申请失败沿 RAII 释放前序 owner，正常业务返回后显式 drop marks/qE/qV，再 seal，保留原业务错，仅成功业务最后观察同一取消 state。动态计完整 Layout 容量，坏形状尾部也按真实借用计入 B。
 
-`host_cost_contract.rs` 提供独立 u128 十父/K/Qtoken/E 参考；`behavior.rs` 核四端含空绑定、非自逆不同排列、自同构、分别 resolve 和公有第257边拒绝；`lifecycle.rs` 核三处预算失败、释放后退账/封账、位图大→小/小→大复用、空图及真实业务后的最终取消；`steps.rs` 核真实256步/取消保持游标/空步/失败不推进。有限验证入口 `scripts/rbf-09b/run-green.ps1`，不重旧图、排序、树或发布矩阵；完整候选仍待独立审查。
+`host_cost_contract.rs` 提供独立 u128 十父/K/Qtoken/E 参考；`behavior.rs` 核四端含空绑定、非自逆不同排列、自同构、分别 resolve 和公有第257边拒绝；`lifecycle.rs` 核三处预算失败、释放后退账/封账、位图大→小/小→大复用、空图及真实业务后的最终取消；`steps.rs` 核真实256步/取消保持游标/空步/失败不推进。
 
 RBF06C 的独立有限有向多重图 CSR Checker，依赖 base、memory、runtime、index 和 graph-schema；无 Producer 生产或测试依赖。沿 `no_std`，禁止 unsafe。
 
@@ -22,9 +22,7 @@ RBF06D 的真实消费者为 `cosmos-graph-ops`。`checked/prepare.rs` 核 Sourc
 
 `tests/structure_contract.rs` 只消费手列候选；`tests/support/` 按实际 fixture 长度申请一个块、copy、freeze、完整检查和读取后释放并封账；`tests/resource_contract.rs` 提供独立 u128 宿主帧参考及真实资源边界。`src/check_contract.rs` 确定性核步骤、取消、同一 owner 和来源绑定；`src/cost/contract.rs` 独立重建全部生产帧与查询。
 
-验证入口：`scripts/rbf-06c/run-green.ps1`，构建目录 `out/cargo/rbf-06c`，文本证据 `out/validation/rbf-06c`。仅新 Checker 的必要 Debug/Release 与借用编译正反例；历史隔离 RED 保留且不重复运行。
-
-发布增量验证入口为 `scripts/rbf-06d/run-green.ps1`：新 `checked/cost/contract.rs` 独立 u128 核每个发布 H 和真实支持来源；组合/生命周期/资源/权限反例在真实消费者 graph-ops 验证。本地 pub 供具名 crate 协作，`publish=false` 不作为 SDK 权限隔离；具名验收与适用边界见 `docs/工程/COSMOS_RBF06D_Rust图结果共享发布与完整组合任务包.md` §9～10。
+`checked/cost/contract.rs` 以独立的 u128 运算核对发布控制费用及其来源。`cosmos-graph-ops` 验证组合与所有权转移。访问权限由私有字段、构造路径和借用约束维护。
 # RBF07C 独立源树检查
 
 `tree/checked.rs` 私藏真实 `U64KeySource<K>` 借用和同一 Frozen owner；其子模块
@@ -59,11 +57,6 @@ ledger/Frozen容量由外层保活计量，读取本身不申请、回收或seal
 与日志在受控读取段外，不作为完整Producer→Checker→读取组合资源合同。
 `tests/tree_read_*`及私有`access/contract.rs`覆盖真实读取、身份/寿命、账目
 保持和必要局部不变量故障；私有伪状态仅cfg(test)，不扩大生产权限。
-
-验证入口`scripts/rbf-07d/run-green.ps1`按cost/hostcost/fault/behavior/resource/
-compile分组，产物`out/cargo/rbf-07d/green`，首次文本证据
-`out/validation/rbf-07d/green-20261031-a`。候选仍待主线核证、原定义实际
-映射及全新完整CP4，不由重要GREEN提前宣称首轮或静态树整体验收完成。
 
 RBF09C：`src/u64_columns/check.rs`先真实09B端点，再核八view身份含空，vertex/edge_step按旧域经to_new逐项检查。item核全量与部分，compare_partial精确区分None与Some0且不比None载荷。`cost/`计七完整父及端点/Schema串行子链；生产依赖保持独立于Producer。成功不签新版本、来源关系或拥有发布资格。
 
@@ -104,4 +97,4 @@ K 仅需 Sized；返回 Option<u64> 必须在 const/inline const 中消费。任
 
 `renumbered_graph/cost/preflight.rs` 覆盖七项 Checker/Result 查询及真实 06C combine，完整 Schema 与 G/QM/R64/R8 先成功；QD 只取同一真实 QB64，不引入运行期 QB8 或 Producer 依赖。
 
-上述支持只返回必须在 const/inline const 消费的受控源码控制对象字节包络；未知/受检溢出拒绝，原业务查询、完整来源门槛、布局及签发权限保持。消费者运行期父、输入借用、机器栈和平台内部成本另计。相关有限独立参考与权限证据由 scripts/rbf-graph-preflight 入口执行，不等同最终图 E0 或业务验收。
+上述支持只返回必须在 const/inline const 消费的受控源码控制对象字节包络；未知/受检溢出拒绝，原业务查询、完整来源门槛、布局及签发权限保持。消费者运行期父、输入借用、机器栈和平台内部成本另计。

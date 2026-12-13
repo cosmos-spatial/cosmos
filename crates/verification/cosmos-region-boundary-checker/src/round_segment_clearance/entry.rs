@@ -75,8 +75,9 @@ fn hit_limit(ledger: &ResourceLedger) -> Result<u64> {
     Ok((free - snapshot.used).min(final_available) / ROW_BYTES)
 }
 
-fn borrowed_bytes(input: [&[RoundSegment]; 2]) -> Result<u64> {
-    let range = |batch: &[RoundSegment]| {
+/// 两个同类型输入切片的实际地址并集。即使重叠也保留各自独立的原始编号。
+pub(crate) fn borrowed_bytes<T>(input: [&[T]; 2]) -> Result<u64> {
+    let range = |batch: &[T]| {
         let lo = batch.as_ptr().addr();
         let hi = lo.checked_add(size_of_val(batch)).ok_or_else(capacity_error)?;
         Ok([lo, hi])
@@ -91,6 +92,8 @@ fn control(outer: u64) -> Result<u64> {
     // 固定控制覆盖两轴建序及扫描、Fenwick 与差集比较等活跃帧中的库控制对象。
     let local = size_of::<(
         [Result<Option<Orders<'_>>>; 3], [Option<Orders<'_>>; 2],
+        // 共用建序入口的所有权移交及原号映射适配器。
+        [Result<Orders<'_>>; 2], BudgetedScratch<'_, Source>, [usize; 8],
         [BudgetedScratch<'_, Source>; 3], [BudgetedScratch<'_, usize>; 6],
         [BudgetedScratch<'_, [u32; 4]>; 3], [BudgetedScratch<'_, u64>; 3],
         [Result<RoundSegmentClearances>; 4], [PreparedResult<'_, u64>; 3],

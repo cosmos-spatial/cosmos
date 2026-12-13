@@ -16,10 +16,6 @@
 - `tests/round_trip_contract.rs` 以手列空图、孤立点和自环/平行边/空行样例，以及 n257/m514 闭式 oracle 核真实完整 worker；入口取消与 Source 失败发生在拥有申请之前。
 - `tests/resource_contract.rs` 独立 u128 核完整宿主帧，核精确预算、控制缺1、payload缺1的真实终态；真实 n1/m0 Source 搭配请求 n0/n2 分别走 Producer 容量错误和 freeze IIV，确认原错、Building 回收、U=E/P=0、seal 与 D24/40 高水位。
 
-运行 `scripts/rbf-06d/run-green.ps1`，首次登记新成员时加 `-UpdateLock`；仅必要 Debug/Release 和一次编译组，产物 `out/cargo/rbf-06d`，原始证据 `out/validation/rbf-06d`。编译组同依赖正例确认两处寿命解除，P/G 外构造由私有字段拒绝，P 不可逃出 ledger。首次结果保留，已通过组不无理由重跑。历史 RED 不重复执行。
-
-当前仅为底层图组合候选，测试通过不等于独立审查通过、Foundation Freeze 或全库正确；最终 SDK 访问边界未由 pub/publish=false 自动提供。
-
 ## RBF07E 调用内已检源树
 
 `src/tree/build.rs` 提供 `build_checked_source_tree`，先观察传入取消，再由真实Source规模规划；`plan.rs` 只委托07A布局及父/源位图字节；`produce.rs` 申请同一ledger的完整u64容量，经07B构造、结束Loan并freeze；`check.rs` 在scratch申请前再次观察同token，随后由07C执行完整检查并返回同一Checked。失败完整拆解归还owner并实际释放，清理不覆盖原错。没有新签发点、复制算法、依赖、unsafe或额外K界；原Source、输入及ledger继续被返回值借用，不是独立共享树。
@@ -35,8 +31,6 @@
 首次两配置各15项通过，生产10H为 `[440,313,680,728,57,120,128,168,153,56]`，A07E=2843、C07E=9346；宿主10H为 `[849,240,176,298,308,169,80,88,440,24]`，Ahost=2672、E=12018。n2精确峰值12083；缺1真实拒第二块，缺D8+1真实拒首块，回收后U=E/P=0再seal。必要范围还包含n0/1/129与等键、独立不平衡树、同state各边界取消、首次入口取消优先、真Producer及Checker失败清理、错Source拥有式消费和最终成功取消/已有预算错误保留。
 
 本机固定整体query的Err不可达：实际K仅出现在Phantom/借用布局，不存放K值；尺寸及十帧受检和为2843，旧查询实际分别3356/6503/703，最终2843+6503=9346可表示。查询仍逐个执行并传播失败，独立参数的实际combine验证最终加法溢出；const测试在真实父表各位置注入None，另核非主导/0×None/乘加边界，不将这些接缝冒充固定整体query的动态失败覆盖。
-
-运行 `scripts/rbf-07e/run-green.ps1`；只跑当前cost/hostcost/behavior/resource/lifecycle及一次新组合metadata，首次日志位于 `out/validation/rbf-07e/green-20261031-a/initial`，构建位于 `out/cargo/rbf-07e/green`。同依赖非静态/不可复制K正例通过，Source逃逸、ledger逃逸及活节点drop分别由E0515/E0515/E0505拒绝；旧权限矩阵不重复。本次候选待原定义实际映射与全新完整CP4，不扩展为机器栈、Foundation Freeze或首轮整体通过。
 
 RBF09C：`src/u64_columns_contract/`仅cfg(test)登记，host串起最终Source、两真map、六Loan构造/四新view/独立保持；九真实BudgetedBuffer由五Layout规划，十二实际输入片及独立CancellationState计B。host_cost计十三完整父与两型Loan.slice、两Q03B，行为/资源/生命周期及独立u128参考消费真实宿主。所有借用结束后逆序释放、seal，只有成功业务最后检查取消。
 
@@ -60,14 +54,12 @@ host_cost登记outer/borrowed/column/plan/query/run/maps/origins/finish/drop64/d
 
 `tree/owned` 的 `prepare_owned_source_tree_result` 最先观察取消，然后规划并生成旧临时树、复制最终完整块、真正释放临时 owner、freeze、申请独立 marks、联合检查、回收 marks并准备共享控制。返回 Prepared 仅借 ledger，最终一次 finish 由调用方执行。真实释放顺序给出 `D_final+max(D_temp,D_marks,D_control)`，空结果仍保留头。
 
-`owned_source_tree_operation_control_cost` 消费五条实际旧/新支持查询和全部新父，独立 u128 参考逐父核对。具名发布宿主与读取宿主各自建立完整 B/D/E，不在 ClosedWithResult 后进行可失败消费；必要验证入口为 `scripts/rbf-07f/run-green.ps1`。当前验收状态以 RBF07F 任务包为准，不等于 Rust 首轮整体或机器栈完成。
+`owned_source_tree_operation_control_cost` 消费五条实际旧/新支持查询和全部新父，独立 u128 参考逐父核对。具名发布宿主与读取宿主各自建立完整 B/D/E，不在 ClosedWithResult 后进行可失败消费。
 # RBF09G 完整图独立拥有准备
 
 `prepare_directed_renumbered_graph_result` 是 `src/renumbered_graph/` 唯一生产组合入口。临时域、暂存 Source、最终 Frozen Source 共六次真实排列检查；旧 Producer 依序生成完整端点、CSR、标量、来源及引用，阶段输出全成功才复制。十二 owner 的三个阶段串行，端点和五 scratch 均在共享 control 取得前真实释放；最终同块 Checker 成功后，只用同一 Request prepare，finish 留给外层最后执行。
 
 `directed_renumbered_graph_operation_control_cost()` 计本组合全部实际父和完整串行子链。新有限合同位于 `tests/owned_renumbered_graph_contract.rs` 和 `tests/support/owned_renumbered_graph/`：普通十父宿主按完整实际 B、分阶段 D 与 E 执行；最终块变异/恢复另用完整阶段 E，不套普通宿主报价。worker 返回先清理 owner，再统一 seal；成功 finish 后仅快照和 Outcome。独立 u128 类型表与旧来源递归审计四生产查询和两宿主费用。
-
-验证入口为 `scripts/rbf-09g/run-green.ps1`，只运行新直接相关单元/集成的 Debug、Release 与一个配置的 metadata；已成立 RED 保留。该组件不实现 Shared Diagnostics 或最终业务入口，不代表 Foundation Freeze 或机器栈验收。
 
 ## 树账前静态支持
 
@@ -77,7 +69,7 @@ K 仅需 Sized；返回 Option<u64> 必须在 const/inline const 中消费。任
 
 包络不是最小峰值、机器栈、最终 E0 或存储/认证/发布资格；消费者运行期保留的完整对象仍计入自己的 H。
 
-## 最终独立源树创建候选
+## 独立源树创建
 
 `create_owned_source_tree<K>` 与 `create_owned_source_tree_with_cancellation<K>` 接受普通键切片/可选State，内部形成真实B并集、E/D/R/L及唯一账目。完整u64域、重复occurrence及合法空输入保持；K无Copy/Clone/'static额外约束，成功结果不借输入、Source、State或账目。当前接入Diagnostics正常依赖，因此支持目标为Windows x64 MSVC动态UCRT；机器栈仍待具名验收。
 
@@ -85,18 +77,14 @@ K 仅需 Sized；返回 Option<u64> 必须在 const/inline const 中消费。任
 
 `tree/owned/failure.rs` 仅传可靠有限事实；原prepare/produce/check保留唯一生产链并完整消费恢复owner。`terminal` 分别承担输入/规划、发布、真实seal后快照与一次报告；成功发布直接返回。cost子树的31父/16来源与完整E分开，真实首句inline const约束账前执行；测试局部Cell/阶段及寿命读取各有独立费用，不把创建E用于后续读取。
 
-本候选实施/验证记录位于最终入口主包；必要GREEN已实际通过，首次完整审查要求补强观察首条记录断言并澄清模块说明。
-
 ## 完整图重编号账前静态投影
 
 `renumbered_graph/cost/preflight.rs` 按十五条真实运行期查询边形成 O，完整 Schema/bitmap 均先成功再取 QB64/QB8；仅以 `pub(in crate::renumbered_graph)` 数值重导出，不从 crate 根公开。
 
-上述支持只返回必须在 const/inline const 消费的受控源码控制对象字节包络；未知/受检溢出拒绝，原业务查询、完整来源门槛、布局及签发权限保持。消费者运行期父、输入借用、机器栈和平台内部成本另计。相关有限独立参考与权限证据由 scripts/rbf-graph-preflight 入口执行，不等同最终图 E0 或业务验收。
+上述支持只返回必须在 const/inline const 消费的受控源码控制对象字节包络；未知/受检溢出拒绝，原业务查询、完整来源门槛、布局及签发权限保持。消费者运行期父、输入借用、机器栈和平台内部成本另计。
 
-## 完整图重编号最终终止入口候选
+## 完整图重编号终止入口
 
 `renumber_directed_graph` 接受n/r、十七完整片及可选取消State，共二十参数。入口先取消，再真实借入并集、完整D/E/R/L及唯一账目；内部Source/R、八视图和Request保持真实身份，结果独立于全部输入和State。
 
 七个私有组合父在失败时只记录首条可靠有限事实，原Error保持唯一权威；公开prepare签名不变。完整恢复owner归还后才seal、snapshot和一次真实报告，清理错优先但事实保留原错。正常取消静默，成功finish后直接返回。25父/24静态来源同源提供E0与完整E，测试观察/阶段另计；H/Q不等同机器栈。
-
-必要有限验证由`scripts/rbf-graph-terminal/run-green.ps1`按Entry/Order/Observed/Cost/Borrowed及Debug metadata准确过滤。当前为实施候选，实际结果和独立审查以最终入口主包为准，不提前声明首轮完成。

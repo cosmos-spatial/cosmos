@@ -8,7 +8,8 @@ use cosmos_api::{
     ErosionCurves, ErosionPoints, GridExport, GridGeometry, IsolatedPoints, Point, PointSet, Region,
     WireIsolatedPoints, WireSet, LineProjection, RegionMeasure, WireLength, bridge,
     AlgebraicClosedSegment, AlgebraicPoint, DiskContacts, NearestPoints, OffsetNearestPoints, RegionParts,
-    RoundSegmentClearances, Triangulation, WireNetwork,
+    RegionLocationReport, RoundBoundaryReport, WireVisitReport,
+    MixedRegionChainTrace, RegionCoverageTrace, RoundBooleanTrace, RoundIntersectionTrace, RoundSegmentClearances, RoundUnionTrace, Triangulation, WireNetwork,
 };
 use std::mem::size_of;
 
@@ -36,6 +37,14 @@ pub(crate) enum Object {
     RegionParts(RegionParts),
     DiskContacts(DiskContacts),
     RoundClearances(RoundSegmentClearances),
+    RoundTrace(RoundUnionTrace),
+    RoundBooleanTrace(RoundBooleanTrace),
+    MixedChainTrace(MixedRegionChainTrace),
+    CoverageTrace(RegionCoverageTrace),
+    Locations(RegionLocationReport),
+    RoundBoundary(RoundBoundaryReport),
+    WireVisits(WireVisitReport),
+    RoundIntersectionTrace(RoundIntersectionTrace),
     Mesh(Triangulation),
     AlgebraicPoint(AlgebraicPoint),
     AlgebraicSegment(AlgebraicClosedSegment),
@@ -48,6 +57,15 @@ pub(crate) struct Storage {
 }
 
 impl Object {
+    /// 只读借用已发布的二维材料。分项、追溯报告必须先移交区域。
+    pub(crate) fn region_ref(&self) -> Result<cosmos_api::RegionRef<'_>> {
+        match self {
+            Self::Region(value) => Ok(value.into()),
+            Self::AlgebraicRegion(value) => Ok(value.into()),
+            _ => Err(HANDLE),
+        }
+    }
+
     pub(crate) fn grid_source(&self) -> Result<GridGeometry<'_>> {
         Ok(match self {
             Self::Region(value) => GridGeometry::Region(value),
@@ -105,6 +123,17 @@ impl Object {
             Self::RegionParts(value) => Ok(exclusive(bridge::parts_allocation_bytes(value))),
             Self::DiskContacts(value) => Ok(exclusive(value.cost().result_allocation_bytes)),
             Self::RoundClearances(value) => Ok(exclusive(value.cost().result_allocation_bytes)),
+            Self::RoundTrace(value) => shared(bridge::round_trace_ranges(value)),
+            Self::RoundBooleanTrace(value) => shared(bridge::round_boolean_trace_ranges(value)),
+            Self::Locations(value) => shared(bridge::location_report_ranges(value)),
+            Self::RoundBoundary(value) => shared(bridge::round_boundary_ranges(value)),
+            Self::WireVisits(value) => Ok(exclusive(bridge::wire_visit_allocation_bytes(value).map_err(kernel)?)),
+            Self::CoverageTrace(value) => shared(bridge::coverage_trace_ranges(value)),
+            Self::MixedChainTrace(value) => shared(bridge::mixed_chain_trace_ranges(value)),
+            Self::RoundIntersectionTrace(value) => {
+                let (ranges, exclusive) = bridge::round_contact_storage(value).map_err(kernel)?;
+                Ok(Storage { ranges, exclusive })
+            }
             Self::Mesh(value) => Ok(exclusive(value.allocation_bytes())),
             _ => geometry_storage(self.grid_source()?),
         }
@@ -126,6 +155,14 @@ impl Object {
             Self::RegionParts(_) => size_of::<RegionParts>(),
             Self::DiskContacts(_) => size_of::<DiskContacts>(),
             Self::RoundClearances(_) => size_of::<RoundSegmentClearances>(),
+            Self::RoundTrace(_) => size_of::<RoundUnionTrace>(),
+            Self::RoundBooleanTrace(_) => size_of::<RoundBooleanTrace>(),
+            Self::Locations(_) => size_of::<RegionLocationReport>(),
+            Self::RoundBoundary(_) => size_of::<RoundBoundaryReport>(),
+            Self::WireVisits(_) => size_of::<WireVisitReport>(),
+            Self::CoverageTrace(_) => size_of::<RegionCoverageTrace>(),
+            Self::MixedChainTrace(_) => size_of::<MixedRegionChainTrace>(),
+            Self::RoundIntersectionTrace(_) => size_of::<RoundIntersectionTrace>(),
             Self::Mesh(_) => size_of::<Triangulation>(),
             Self::Parts(_) => size_of::<Parts>(),
             Self::ContactCurves(_) => size_of::<ContactCurves>(),

@@ -162,8 +162,10 @@ typedef struct cosmos_grid_edge {
  *
  * 指针传入后至返回须持续有效。每个输入数组指向单一分配中的对齐、
  * 已初始化、同期只读的完整记录，输入数组之间不交叠。round_clearances、
- * minkowski 和 rational_calc 按各自说明允许左右两侧共享只读输入。输出在同一分配中
- * 可写且对齐，不与输入、上下文或其他访问交叠。长度为 0 的数组允许 NULL。
+ * round_boolean、round_intersection_all、trace_round_boolean、trace_round_intersection、
+ * minkowski 和 rational_calc 按各自说明允许左右两侧共享只读输入。
+ * 输出在同一分配中可写且对齐，不与输入、上下文
+ * 或其他访问交叠。长度为 0 的数组允许 NULL。
  * 输入在返回后即可复用。非成功状态保持输出原值。COSMOS_PANIC 后仅能关闭。
  */
 COSMOS_API uint32_t cosmos_v1_version(void);
@@ -180,7 +182,7 @@ COSMOS_API cosmos_status cosmos_v1_release(cosmos_context *ctx, cosmos_handle ob
  * 已确定的失败保留原状态码。取消保持 C 输出原值；请求返回不保证计算
  * 停止，也不授予释放计算输入的权利。无固定观察时延。
  * face 重建有界面、part 复制并核对分件，两者都观察取消。已发布结果的
- * 读取、take_parts 的所有权移交、释放和关闭上下文继续执行。读取仍受
+ * 读取、所有权移交（take_*）、释放和关闭上下文继续执行。读取仍受
  * 各入口的范围、批量与工作集约束，完成时限随实际读取成本而定。
  */
 COSMOS_API cosmos_status cosmos_v1_cancel_open(cosmos_cancel **out);
@@ -263,7 +265,11 @@ COSMOS_API cosmos_status cosmos_v1_from_curves(
 /*
  * 点集与点集按点成员运算，线集与线集保留一维正则支撑。
  * 区域与区域执行二维正则布尔。含代数区域时返回代数区域。
- * 线集和普通区域相交，或从左侧线集扣除右侧普通区域，返回一维正则支撑。
+ * 线集与区域相交（两序）或从左侧线集扣除区域，返回一维正则支撑。
+ * 普通区域对应 COSMOS_KIND_WIRE，代数区域对应 COSMOS_KIND_EROSION_CURVES。
+ * 交保留边界共段，差保留切口端点，孤立切点不产生曲段，也不从差中挖去。
+ * 同帧闭投影只支持 union、intersection，返回独立投影。相接时并集合并，交集保留单点。
+ * 帧不符即使为空也返回 COSMOS_BAD_ARGUMENT。投影的差和异或返回 COSMOS_BAD_HANDLE。
  */
 COSMOS_API cosmos_status cosmos_v1_union(
     cosmos_context *ctx, cosmos_handle a, cosmos_handle b, cosmos_handle *out);
@@ -292,12 +298,24 @@ COSMOS_API cosmos_status cosmos_v1_as_region(
     cosmos_context *ctx, cosmos_handle algebraic_region, cosmos_handle *out);
 
 /*
- * 普通交保留二维、一维与零维分量，限普通区域与线集的现有组合。
- * 完整内缩报告可直接量测。take_parts 按二维、一维、零维一次转移所有权。
+ * 两区域普通交保留面、面外接触曲段及孤点。任一区域为代数区域时返回
+ * COSMOS_KIND_ALGEBRAIC_INTERSECTION，分项依次为
+ * COSMOS_KIND_ALGEBRAIC_REGION、COSMOS_KIND_EROSION_CURVES、COSMOS_KIND_EROSION_POINTS。
+ * 线集可与线集、普通或代数区域求普通交，保留共同曲段及曲段以外的孤点。
+ * 线集与代数区域的普通交及 intersect_boundaries 均返回 COSMOS_KIND_ALGEBRAIC_WIRE_INTERSECTION，
+ * take_parts 依次交付 0、COSMOS_KIND_EROSION_CURVES 和 COSMOS_KIND_EROSION_POINTS。
+ * 仅线线、线与普通区域、两普通区域的普通交报告可直接 project。
+ * 各种交报告与完整内缩报告均可作 distance_between 的 SET 操作数。
+ * measure 求面积或长度前须先取相应分项。
+ * take_parts 按二维、一维、零维一次转移所有权。
  * 已定义但为空的分量仍获得有效句柄。线集普通交的二维分量缺省为零句柄。
  * 成功移交使父句柄失效。失败保持父句柄及所有输出。
  */
 COSMOS_API cosmos_status cosmos_v1_intersection_all(
+    cosmos_context *ctx, cosmos_handle left, cosmos_handle right, cosmos_handle *out);
+/* 取两区域真边界的交集，或线集与区域真边界的交集（两序）。
+ * 区域可为普通或代数，包含外缘、孔壁和岛边。非零共段以外的公共点单列。 */
+COSMOS_API cosmos_status cosmos_v1_intersect_boundaries(
     cosmos_context *ctx, cosmos_handle left, cosmos_handle right, cosmos_handle *out);
 COSMOS_API cosmos_status cosmos_v1_inset_all(
     cosmos_context *ctx, cosmos_handle source, uint32_t radius_nm, cosmos_handle *out);

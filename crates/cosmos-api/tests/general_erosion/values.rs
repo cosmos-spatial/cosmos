@@ -78,9 +78,13 @@ fn data(v:AlgebraicScalarView<'_>)->[F;4] {
 }
 
 pub(super) fn integer(v:AlgebraicScalarView<'_>,want:i32) {
+    rational(v,i128::from(want),1)
+}
+
+pub(super) fn rational(v:AlgebraicScalarView<'_>,numerator:i128,denominator:i128) {
     let [a,b,r,d]=data(v);
     assert_eq!(d.sign(),Ordering::Greater);
-    let difference=a.add(d.mul(F(Q(-i128::from(want),1),ZERO)));
+    let difference=a.add(d.mul(F(Q::new(-numerator,denominator),ZERO)));
     assert_ne!(r.sign(),Ordering::Less);
     let other=if r.sign()==Ordering::Equal {Ordering::Equal}else{b.sign()};
     assert_eq!(difference.sign(),other.reverse());

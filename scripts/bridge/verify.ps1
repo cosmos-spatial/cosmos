@@ -7,10 +7,10 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$cdgkRoot = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
-$cdgkOut = Join-Path $cdgkRoot 'out/bridge/verify'
-$env:CARGO_TARGET_DIR = Join-Path $cdgkRoot 'out/bridge/cargo'
-New-Item -ItemType Directory -Force -Path $cdgkOut | Out-Null
+$cosmosRoot = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
+$cosmosOut = Join-Path $cosmosRoot 'out/bridge/verify'
+$env:CARGO_TARGET_DIR = Join-Path $cosmosRoot 'out/bridge/cargo'
+New-Item -ItemType Directory -Force -Path $cosmosOut | Out-Null
 
 function Invoke-BridgeProgram {
     param([string]$Program, [string[]]$Arguments, [string]$Directory, [string]$Name, [int]$Seconds)
@@ -45,11 +45,11 @@ function Invoke-BridgeProgram {
 }
 
 . (Join-Path $PSScriptRoot 'toolchain.ps1')
-$cdgkCl = (Get-Command cl.exe -CommandType Application).Source
-$cdgkDumpbin = (Get-Command dumpbin.exe -CommandType Application).Source
-Invoke-BridgeProgram $env:RUSTC @('-vV') $cdgkOut 'rustc' 10
-Invoke-BridgeProgram $Cargo @('-Vv') $cdgkOut 'cargo' 10
-$cdgkExpected = @(
+$cosmosCl = (Get-Command cl.exe -CommandType Application).Source
+$cosmosDumpbin = (Get-Command dumpbin.exe -CommandType Application).Source
+Invoke-BridgeProgram $env:RUSTC @('-vV') $cosmosOut 'rustc' 10
+Invoke-BridgeProgram $Cargo @('-Vv') $cosmosOut 'cargo' 10
+$cosmosExpected = @(
     'cosmos_v1_cancel_open', 'cosmos_v1_cancel_request', 'cosmos_v1_cancel_close', 'cosmos_v1_set_cancel',
     'cosmos_v1_walk_info', 'cosmos_v1_walk_edges', 'cosmos_v1_component_info', 'cosmos_v1_component_members',
     'cosmos_v1_grid_points_at', 'cosmos_v1_distance_between', 'cosmos_v1_offset_radius',
@@ -58,14 +58,29 @@ $cdgkExpected = @(
     'cosmos_v1_network', 'cosmos_v1_face', 'cosmos_v1_polygonize', 'cosmos_v1_merge_faces', 'cosmos_v1_split',
     'cosmos_v1_part_count', 'cosmos_v1_part_info', 'cosmos_v1_part', 'cosmos_v1_network_info',
     'cosmos_v1_network_rows', 'cosmos_v1_wire_subinterval',
+    'cosmos_v1_trace_round_union', 'cosmos_v1_round_trace_span', 'cosmos_v1_round_trace_sources', 'cosmos_v1_take_round_region',
+    'cosmos_v1_trace_round_boolean', 'cosmos_v1_round_boolean_span', 'cosmos_v1_round_boolean_sources',
+    'cosmos_v1_trace_round_intersection', 'cosmos_v1_round_contact', 'cosmos_v1_round_contact_sources',
+    'cosmos_v1_take_round_intersection',
+    'cosmos_v1_round_union', 'cosmos_v1_round_boundary_gaps',
+    'cosmos_v1_trace_round_boundary', 'cosmos_v1_round_boundary_summary', 'cosmos_v1_round_boundary_row',
+    'cosmos_v1_round_boundary_hit', 'cosmos_v1_round_boolean', 'cosmos_v1_round_intersection_all',
     'cosmos_v1_disk_union', 'cosmos_v1_disk_contacts', 'cosmos_v1_compare_round', 'cosmos_v1_round_clearances',
     'cosmos_v1_contact_info', 'cosmos_v1_contact_rows',
     'cosmos_v1_delaunay', 'cosmos_v1_constrained_delaunay', 'cosmos_v1_mesh_info', 'cosmos_v1_mesh_rows',
     'cosmos_v1_minkowski', 'cosmos_v1_convex_offset', 'cosmos_v1_convex_inset',
-    'cosmos_v1_intersection_dimension', 'cosmos_v1_boundary', 'cosmos_v1_locate', 'cosmos_v1_locate_batch',
+    'cosmos_v1_relate_regions', 'cosmos_v1_intersection_dimension', 'cosmos_v1_boundary', 'cosmos_v1_locate', 'cosmos_v1_locate_batch',
+    'cosmos_v1_locate_components', 'cosmos_v1_location_summary', 'cosmos_v1_location_piece',
+    'cosmos_v1_component_location', 'cosmos_v1_location_hits', 'cosmos_v1_select_region_at_points',
     'cosmos_v1_locate_contours', 'cosmos_v1_contour_relation', 'cosmos_v1_nearest', 'cosmos_v1_nearest_row',
     'cosmos_v1_nearest_point', 'cosmos_v1_nearest_arc', 'cosmos_v1_boolean_many', 'cosmos_v1_region_chain',
+    'cosmos_v1_mixed_region_chain', 'cosmos_v1_trace_mixed_region_chain',
+    'cosmos_v1_mixed_chain_span', 'cosmos_v1_mixed_chain_source', 'cosmos_v1_take_mixed_region',
+    'cosmos_v1_region_coverage', 'cosmos_v1_trace_region_coverage', 'cosmos_v1_coverage_span',
+    'cosmos_v1_coverage_source', 'cosmos_v1_take_coverage_region',
     'cosmos_v1_transform', 'cosmos_v1_project', 'cosmos_v1_projection_info', 'cosmos_v1_projection_interval',
+    'cosmos_v1_projection_compare_gap', 'cosmos_v1_projection_closest_span',
+    'cosmos_v1_projection_reframe',
     'cosmos_v1_measure', 'cosmos_v1_measure_words',
     'cosmos_v1_rational_calc',
     'cosmos_v1_from_curves',
@@ -78,17 +93,20 @@ $cdgkExpected = @(
     'cosmos_v1_point_set64', 'cosmos_v1_points', 'cosmos_v1_wire',
     'cosmos_v1_close', 'cosmos_v1_compare_distance', 'cosmos_v1_difference', 'cosmos_v1_distance',
     'cosmos_v1_export_grid', 'cosmos_v1_grid_edges', 'cosmos_v1_grid_points', 'cosmos_v1_grid_size',
-    'cosmos_v1_intersection', 'cosmos_v1_open', 'cosmos_v1_rectangle', 'cosmos_v1_region',
+    'cosmos_v1_trace_wire_visits', 'cosmos_v1_wire_visit_summary', 'cosmos_v1_wire_visit_range',
+    'cosmos_v1_wire_visit', 'cosmos_v1_wire_visit_hit', 'cosmos_v1_measure_wire_visits',
+    'cosmos_v1_wire_visit_contour_count', 'cosmos_v1_wire_visit_contour', 'cosmos_v1_wire_visit_junction',
+    'cosmos_v1_intersect_boundaries', 'cosmos_v1_intersection', 'cosmos_v1_open', 'cosmos_v1_rectangle', 'cosmos_v1_region',
     'cosmos_v1_region_exact', 'cosmos_v1_release', 'cosmos_v1_union', 'cosmos_v1_version',
     'cosmos_v1_wire_exact', 'cosmos_v1_xor'
 ) | Sort-Object
 
-$cdgkFlavors = if ($Configuration -eq 'Both') { @('debug', 'release') } else { @($Configuration.ToLowerInvariant()) }
-foreach ($flavor in $cdgkFlavors) {
-    $working = Join-Path $cdgkOut "cosmos/$flavor"
+$cosmosFlavors = if ($Configuration -eq 'Both') { @('debug', 'release') } else { @($Configuration.ToLowerInvariant()) }
+foreach ($flavor in $cosmosFlavors) {
+    $working = Join-Path $cosmosOut "cosmos/$flavor"
     New-Item -ItemType Directory -Force -Path $working | Out-Null
     $arguments = @('build', '--offline', '--locked', '-p', 'cosmos-ffi', '--target',
-        'x86_64-pc-windows-msvc', '--manifest-path', (Join-Path $cdgkRoot 'Cargo.toml'))
+        'x86_64-pc-windows-msvc', '--manifest-path', (Join-Path $cosmosRoot 'Cargo.toml'))
     if ($flavor -eq 'release') { $arguments += '--release' }
     Invoke-BridgeProgram $Cargo $arguments $working 'build' 420
     $testArguments = @($arguments)
@@ -118,44 +136,44 @@ foreach ($flavor in $cdgkFlavors) {
     }
 
     $artifacts = Join-Path $env:CARGO_TARGET_DIR "x86_64-pc-windows-msvc/$flavor"
-    $include = Join-Path $cdgkRoot 'include/cosmos'
+    $include = Join-Path $cosmosRoot 'include/cosmos'
     $headers = (Get-ChildItem -LiteralPath $include -Filter 'cosmos*.h' -File).FullName
-    Copy-Item -LiteralPath ($headers + @((Join-Path $cdgkRoot 'crates/cosmos-ffi/README.md'),
+    Copy-Item -LiteralPath ($headers + @((Join-Path $cosmosRoot 'crates/cosmos-ffi/README.md'),
         (Join-Path $artifacts 'cosmos.dll'),(Join-Path $artifacts 'cosmos.dll.lib'))) -Destination $working -Force
 
-    $exportOutput = Invoke-BridgeProgram $cdgkDumpbin @('/NOLOGO', '/EXPORTS', 'cosmos.dll') $working 'exports' 30
+    $exportOutput = Invoke-BridgeProgram $cosmosDumpbin @('/NOLOGO', '/EXPORTS', 'cosmos.dll') $working 'exports' 30
     $actual = [regex]::Matches($exportOutput, '(?m)^[ \t]+\d+[ \t]+[0-9A-F]+[ \t]+[0-9A-F]+[ \t]+(\S+)') |
         ForEach-Object { $_.Groups[1].Value } | Sort-Object
-    if (($actual -join "`n") -cne ($cdgkExpected -join "`n")) { throw "DLL 导出不符，见 $working/exports.log" }
+    if (($actual -join "`n") -cne ($cosmosExpected -join "`n")) { throw "DLL 导出不符，见 $working/exports.log" }
 
     $source = Join-Path $PSScriptRoot 'smoke.c'
-    Invoke-BridgeProgram $cdgkCl @('/nologo', '/std:c11', '/utf-8', '/W4', '/WX', '/I.', '/Fe:smoke.exe',
+    Invoke-BridgeProgram $cosmosCl @('/nologo', '/std:c11', '/utf-8', '/W4', '/WX', '/I.', '/Fe:smoke.exe',
         $source, 'cosmos.dll.lib') $working 'compile-c11' 60
     Invoke-BridgeProgram (Join-Path $working 'smoke.exe') @() $working 'smoke' 60
 
     $source = Join-Path $PSScriptRoot 'exact.c'
-    Invoke-BridgeProgram $cdgkCl @('/nologo', '/std:c11', '/utf-8', '/W4', '/WX', '/I.', '/Fe:exact.exe',
+    Invoke-BridgeProgram $cosmosCl @('/nologo', '/std:c11', '/utf-8', '/W4', '/WX', '/I.', '/Fe:exact.exe',
         $source, 'cosmos.dll.lib') $working 'compile-exact-c11' 60
     Invoke-BridgeProgram (Join-Path $working 'exact.exe') @() $working 'exact' 60
 
     $source = Join-Path $PSScriptRoot 'material.c'
-    Invoke-BridgeProgram $cdgkCl @('/nologo', '/std:c11', '/utf-8', '/W4', '/WX', '/I.', '/Fe:material.exe',
+    Invoke-BridgeProgram $cosmosCl @('/nologo', '/std:c11', '/utf-8', '/W4', '/WX', '/I.', '/Fe:material.exe',
         $source, 'cosmos.dll.lib') $working 'compile-material-c11' 60
     Invoke-BridgeProgram (Join-Path $working 'material.exe') @() $working 'material' 60
 
     $source = Join-Path $PSScriptRoot 'views.c'
-    Invoke-BridgeProgram $cdgkCl @('/nologo', '/std:c11', '/utf-8', '/W4', '/WX', '/I.', '/Fe:views.exe',
+    Invoke-BridgeProgram $cosmosCl @('/nologo', '/std:c11', '/utf-8', '/W4', '/WX', '/I.', '/Fe:views.exe',
         $source, 'cosmos.dll.lib') $working 'compile-views-c11' 60
     Invoke-BridgeProgram (Join-Path $working 'views.exe') @() $working 'views' 60
 
     $source = Join-Path $PSScriptRoot 'rational.c'
-    Invoke-BridgeProgram $cdgkCl @('/nologo', '/std:c11', '/utf-8', '/W4', '/WX', '/I.', '/Fe:rational.exe',
+    Invoke-BridgeProgram $cosmosCl @('/nologo', '/std:c11', '/utf-8', '/W4', '/WX', '/I.', '/Fe:rational.exe',
         $source, 'cosmos.dll.lib') $working 'compile-rational-c11' 60
     Invoke-BridgeProgram (Join-Path $working 'rational.exe') @() $working 'rational' 60
 
-    foreach ($case in @('query', 'region-ops', 'advanced', 'finish')) {
+    foreach ($case in @('query', 'component-locations', 'seed-selection', 'region-relation', 'region-ops', 'mixed-chain', 'mixed-trace', 'coverage', 'projection', 'projection-gap', 'projection-sets', 'round-union', 'round-boundary-gaps', 'round-boundary-report', 'round-batches', 'round-boolean-trace', 'round-contact', 'round-trace', 'algebraic-intersection', 'algebraic-wire', 'wire-visits', 'wire-visit-length', 'wire-junction', 'advanced', 'finish', 'set-distance')) {
         $source = Join-Path $PSScriptRoot "$case.c"
-        Invoke-BridgeProgram $cdgkCl @('/nologo', '/std:c11', '/utf-8', '/W4', '/WX', '/I.',
+        Invoke-BridgeProgram $cosmosCl @('/nologo', '/std:c11', '/utf-8', '/W4', '/WX', '/I.',
             "/Fe:$case.exe", $source, 'cosmos.dll.lib') $working "compile-$case-c11" 60
         Invoke-BridgeProgram (Join-Path $working "$case.exe") @() $working $case 60
     }

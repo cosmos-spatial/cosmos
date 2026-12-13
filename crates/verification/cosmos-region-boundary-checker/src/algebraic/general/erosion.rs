@@ -1,6 +1,19 @@
 //! 已发布线弧区域的闭圆盘中心集，支持二维正则或实际分维结果。
 mod curves;
+mod contacts;
+pub(super) use contacts::{freeze_contacts, freeze_selected_curves};
+
+/// 仅接收本次核验并同账移交的曲段表。
+pub(super) fn checked_curves(words: Option<SharedBuffer<u32>>) -> PublishedErosionCurves {
+    PublishedErosionCurves(words)
+}
 mod freeze;
+pub(super) use freeze::points as prepare_points;
+
+/// 仅供同次调用中已经回读核验并移交的点表使用。
+pub(super) fn checked_points(words: Option<SharedBuffer<u32>>) -> PublishedErosionPoints {
+    PublishedErosionPoints(words)
+}
 mod strata;
 #[cfg(test)]
 mod tests;
@@ -41,7 +54,7 @@ pub fn erode_published_region(
     execute(source,radius,regular,cancel,&ledger,||{},|_|{})
 }
 
-type Pending<'l>=[Option<PreparedResult<'l,u32>>;3];
+pub(super) type Pending<'l>=[Option<PreparedResult<'l,u32>>;3];
 
 fn execute(
     source:&PublishedRegion,radius:u32,regular:bool,cancel:CancellationToken<'_>,ledger:&ResourceLedger,
@@ -56,7 +69,7 @@ fn execute(
     result
 }
 
-fn finish(pending:Pending<'_>,ledger:&ResourceLedger)->Result<PublishedErosion> {
+pub(super) fn finish(pending:Pending<'_>,ledger:&ResourceLedger)->Result<PublishedErosion> {
     fn one(a:PreparedResult<'_,u32>)->Result<Option<SharedBuffer<u32>>> {
         a.finish_for_return().map(Some).map_err(|(error,_)|error)
     }
@@ -74,8 +87,13 @@ fn finish(pending:Pending<'_>,ledger:&ResourceLedger)->Result<PublishedErosion> 
         [Some(a),Some(b),Some(c)]=>PreparedResult::finish_three_for_return([a,b,c])
             .map(|out|out.map(Some)).map_err(|(error,_)|error)?,
     };
-    Ok(PublishedErosion {area:area.map_or_else(PublishedAlgebraicRegion::empty,PublishedAlgebraicRegion::from_general),
-        curves:PublishedErosionCurves(curves),points:PublishedErosionPoints(points)})
+    Ok(from_checked([area,curves,points]))
+}
+
+/// 仅接收已核验且在同一账目完成移交的几何载荷。
+pub(super) fn from_checked([area,curves,points]:[Option<SharedBuffer<u32>>;3])->PublishedErosion {
+    PublishedErosion {area:area.map_or_else(PublishedAlgebraicRegion::empty,PublishedAlgebraicRegion::from_general),
+        curves:PublishedErosionCurves(curves),points:PublishedErosionPoints(points)}
 }
 
 fn prepare<'l>(

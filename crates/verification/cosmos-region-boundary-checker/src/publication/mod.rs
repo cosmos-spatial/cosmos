@@ -23,6 +23,10 @@ pub(crate) mod separate;
 mod shape;
 pub(crate) mod similarity;
 mod verify;
+pub(crate) mod wire_runs;
+mod wire_runs_check;
+#[cfg(test)]
+mod wire_runs_tests;
 
 pub use contact_curves::{PublishedContactCurve, PublishedContactCurves};
 pub use disk_union::publish_disk_union;

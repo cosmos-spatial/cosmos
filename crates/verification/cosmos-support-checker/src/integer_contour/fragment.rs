@@ -55,6 +55,11 @@ impl DirectedFragment {
     }
 }
 
+/// 校验单片段的整纳米输入，沿用轮廓入口的精确约束，不假设存在前后邻接。
+pub fn validate_directed_fragment(fragment: DirectedFragment) -> Result<()> {
+    fragment.exact_coefficients().map(|_| ())
+}
+
 fn validate_point(point: [i32; 2]) -> Result<()> {
     if point.iter().any(|p| p.unsigned_abs() > 1_000_000_000) {
         return Err(input_error(ErrorCode::CoordinateOutOfRange));

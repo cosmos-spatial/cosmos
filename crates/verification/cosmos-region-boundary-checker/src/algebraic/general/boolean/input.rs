@@ -9,8 +9,9 @@ pub enum AlgebraicOperands<'a> {
     LegacyRight(&'a PublishedAlgebraicRegion,&'a PublishedRegion),
 }
 
+/// 只读的已发布区域输入，按材料的实际表示借用。
 #[derive(Clone,Copy)]
-pub(in crate::algebraic::general) enum Input<'a> {
+pub enum Input<'a> {
     Legacy(&'a PublishedRegion),
     Algebraic(&'a PublishedAlgebraicRegion),
 }
@@ -31,7 +32,7 @@ impl<'a> Input<'a> {
         match self {Self::Legacy(a)=>a.edge_count(),Self::Algebraic(a)=>a.piece_count()}
     }
 
-    fn borrowed_bytes(self)->Result<u64> {
+    pub(super) fn borrowed_bytes(self)->Result<u64> {
         match self {
             Self::Legacy(input)=>input.borrowed_bytes(),
             Self::Algebraic(input)=>input.borrowed_bytes(),

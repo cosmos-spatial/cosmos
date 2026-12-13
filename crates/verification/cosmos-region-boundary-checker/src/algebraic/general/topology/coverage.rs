@@ -1,3 +1,4 @@
+pub(in crate::algebraic::general) mod ordered;
 use super::{absolute,components,rotation::Rotation};
 use crate::algebraic::general::{
     buffer::{Buffer,filled}, events::Arrangement, generate::Fragments, geometry::Geometry,
@@ -157,6 +158,42 @@ impl<'l,const N:usize> Coverage<'l,N> {
             truth|=usize::from(inside)<<i;
         }
         (self.selection&(1<<truth))!=0
+    }
+}
+
+impl Coverage<'_, 2> {
+    /// @pre 已验证第一列为开面层数，第二列恒零。仅供覆盖选面使用。
+    /// @post 保留真实层数，将第二列改作成员位，此后只用于提取和验证边界。
+    /// 生产选择不得覆盖或重算第一列。两列不能再一起解释为传播绕数。
+    pub(in crate::algebraic::general) fn project_depth(
+        &mut self, choose: impl Fn(i64) -> bool, cancel: cosmos_foundation::CancellationToken<'_>,
+    ) -> Result<()> {
+        require(!choose(0))?;
+        for [depth, flag] in self.windings.as_mut_slice() {
+            observe(cancel)?;
+            require(*depth >= 0 && *flag == 0)?;
+            *flag = i64::from(choose(*depth));
+        }
+        self.selection = 0b1100;
+        Ok(())
+    }
+
+    /// 由原请求检查全部周期成员、实际半边两侧和后续使用的选边方向。
+    pub(in crate::algebraic::general) fn verify_projection(
+        &self, expected: impl Fn(i64) -> bool, cancel: cosmos_foundation::CancellationToken<'_>,
+    ) -> Result<()> {
+        require(!expected(0) && self.selection == 0b1100)?;
+        for &[depth, flag] in self.windings.as_slice() {
+            observe(cancel)?;
+            require(depth >= 0 && flag == i64::from(expected(depth)))?;
+        }
+        for half in 0..self.rotation.cycles.as_slice().len() {
+            observe(cancel)?;
+            let left = expected(self.scores(half)[0]);
+            let right = expected(self.scores(half ^ 1)[0]);
+            require(self.material(half) == left && self.selects(half) == (left && !right))?;
+        }
+        Ok(())
     }
 }
 

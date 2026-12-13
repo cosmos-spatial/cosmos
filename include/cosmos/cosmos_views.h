@@ -30,7 +30,17 @@ enum {
     COSMOS_KIND_ALGEBRAIC_POINT = 24,
     COSMOS_KIND_ALGEBRAIC_SEGMENT = 25,
     COSMOS_KIND_OFFSET_DISTANCE = 26,
-    COSMOS_KIND_ORDINARY_DISTANCE = 27
+    COSMOS_KIND_ORDINARY_DISTANCE = 27,
+    COSMOS_KIND_ROUND_TRACE = 28,
+    COSMOS_KIND_ALGEBRAIC_INTERSECTION = 29,
+    COSMOS_KIND_ROUND_BOOLEAN_TRACE = 30,
+    COSMOS_KIND_ROUND_INTERSECTION_TRACE = 31,
+    COSMOS_KIND_MIXED_CHAIN_TRACE = 32,
+    COSMOS_KIND_COVERAGE_TRACE = 33,
+    COSMOS_KIND_LOCATION_REPORT = 34,
+    COSMOS_KIND_ROUND_BOUNDARY_REPORT = 35,
+    COSMOS_KIND_ALGEBRAIC_WIRE_INTERSECTION = 36,
+    COSMOS_KIND_WIRE_VISIT_REPORT = 37
 };
 
 enum {
@@ -113,7 +123,9 @@ enum {
     COSMOS_OPERAND_EDGE_END = 2,
     COSMOS_OPERAND_NEAREST_POINT = 3,
     COSMOS_OPERAND_NEAREST_ARC_END = 4,
-    COSMOS_OPERAND_SUBINTERVAL_END = 5
+    COSMOS_OPERAND_SUBINTERVAL_END = 5,
+    COSMOS_OPERAND_SET = 6,
+    COSMOS_OPERAND_BOUNDARY = 7
 };
 
 typedef struct cosmos_operand {
@@ -179,6 +191,12 @@ COSMOS_API cosmos_status cosmos_v1_distance_node(
  * 解析边号。NEAREST_POINT 和 NEAREST_ARC_END 的 index 为查询行，member
  * 为该行对应见证号，整圆见证无端点。SUBINTERVAL_END 的 index 为线集或
  * 线网的边号，member 为子区间号。end 选起点 0 或终点 1。未用字段填 0。
+ * 仅 distance_between 支持 SET 和 BOUNDARY。SET 选择 OBJECT 可量测的整份闭几何，
+ * 还可选择整份点集、区域普通交、线交、真边界交报告及 take_parts 拆出的任一有效几何。
+ * BOUNDARY 选择普通或代数区域的全部真实边界，包括孔壁，不含材料内部。
+ * SET 和 BOUNDARY 的 index、member、end 均填 0。两侧均须有效。
+ * 任一侧为空时成功写 0，
+ * 非空闭集合相交时交付有效的零距句柄。失败时保留调用方的输出值。
  * 操作数仍须属当前上下文，得到按输入次序排列的独立点对结果。
  */
 COSMOS_API cosmos_status cosmos_v1_distance_between(

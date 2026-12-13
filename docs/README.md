@@ -2,6 +2,8 @@
 
 应用开发从 [C SDK 示例](../include/cosmos/README.md)、[ABI 手册](../crates/cosmos-ffi/README.md)和[构建说明](../scripts/README.md)开始。
 
+[平面几何能力与接口范围](平面几何能力与接口.md)按工程问题列出库内 Rust 与 C ABI 的可用入口、适用边界及对照实例。
+
 ## 工作区结构
 
 [根清单](../Cargo.toml)列出 22 个 Rust 包。下表按实现职责组织，具体依赖由各包清单声明。

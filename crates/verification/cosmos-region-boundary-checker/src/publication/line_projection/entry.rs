@@ -35,7 +35,7 @@ pub(super) fn project(
     source: Source<'_>, frame: LineProjectionFrame<'_>, cancel: CancellationToken<'_>, outer: u64,
 ) -> Result<(PublishedLineProjection, LineProjectionCost)> {
     observe_at(cancel, ErrorStage::InputValidation)?;
-    let borrowed = borrowed_bytes(source, frame)?;
+    let borrowed = borrowed_bytes(source, frame, cancel)?;
     observe_at(cancel, ErrorStage::ResourceAdmission)?;
     let ledger = ResourceLedger::new(borrowed, control(outer)?, WORKING_SET_LIMIT, WORKING_SET_LIMIT)?;
     execute(source, frame, &ledger, cancel, |_| {}, |_| {}, || {})
@@ -51,7 +51,7 @@ pub(super) fn execute(
             borrowed_bytes: snapshot.borrowed,
             peak_controlled_bytes: snapshot.high_water,
             result_allocation_bytes: owner.allocation_bytes(),
-            projected_edge_count: source.count(),
+            projected_edge_count: source.edge_count(),
         };
         before_commit();
         observe_at(cancel, ErrorStage::Commit)?;
@@ -70,40 +70,49 @@ fn prepare<'l>(
     let construction = cancel_at(ErrorStage::CandidateConstruction);
     let validation = cancel_at(ErrorStage::CandidateValidation);
 
-    let integer_words;
-    let inputs = match frame.0 {
-        Parameters::Limbs(inputs) => inputs,
-        Parameters::Integers(values) => {
-            integer_words = values.map(|v| {
-                let value = v.unsigned_abs();
-                [value as u32, (value >> 32) as u32]
-            });
-            core::array::from_fn(|i| integer_input(values[i], &integer_words[i]))
-        }
-    };
+    observe_at(cancel, ErrorStage::ResourceAdmission)?;
+    let mut integer_words = [[0; 2]; 4];
+    let inputs = frame_inputs(frame, &mut integer_words);
     let k = input_bits(source, inputs, cancel).map_err(admission)?;
     let bits = value_bits(k)?;
     let slots = NaturalCapacity::for_max_bits(bits)?.limb_capacity();
     let mut numbers = Numbers::new(bits, ledger, cancel).map_err(admission)?;
+    observe_at(cancel, ErrorStage::InputValidation)?;
     let params = read_frame(inputs, &mut numbers)?;
+    observe_at(cancel, ErrorStage::ResourceAdmission)?;
     let words = FieldStorage::<5>::words([slots; 5], slots)?;
     let mut frame_words = BudgetedScratch::try_allocate_filled(ledger, words, 0, cancel).map_err(admission)?;
     let frame_work = FieldStorage::from_buffer(frame_words.as_mut_slice(), [slots; 5], slots)?;
     let narrow = narrow::integer(inputs[2]).zip(narrow::integer(inputs[3])).map(|(x, y)| [x, y]);
+    observe_at(cancel, ErrorStage::CandidateConstruction)?;
     let frame = Frame::new(&params, frame_work, narrow, cancel).map_err(construction)?;
 
+    observe_at(cancel, ErrorStage::ResourceAdmission)?;
     let mut evaluator = Evaluator::new(slots, ledger, cancel).map_err(admission)?;
     let mut arena = Arena::new(ledger, source.count(), cancel).map_err(admission)?;
+    observe_at(cancel, ErrorStage::ResourceAdmission)?;
     let mut candidate = BudgetedScratch::try_allocate(ledger, source.count())?;
     let mut indices = BudgetedScratch::try_allocate(ledger, source.count())?;
-    for i in 0..source.count() {
+    observe_at(cancel, ErrorStage::CandidateConstruction)?;
+    for i in 0..source.edge_count() {
         let input = source.edge(i, false, cancel).map_err(construction)?;
         evaluator.range(&input, &frame, &mut numbers, |range| {
             candidate.push(arena.push(range, cancel)?)
         }).map_err(construction)?;
         indices.push(i)?;
     }
+    let points = source.points();
+    for i in source.edge_count()..source.count() {
+        observe_at(cancel, ErrorStage::CandidateConstruction)?;
+        let mut words = [0; 2];
+        let xy = points.read(i - source.edge_count(), &mut words)?;
+        evaluator.point(xy, &frame, &mut numbers, |range| {
+            candidate.push(arena.push(range, cancel)?)
+        }).map_err(construction)?;
+        indices.push(i)?;
+    }
     before_order(candidate.as_mut_slice());
+    observe_at(cancel, ErrorStage::CandidateConstruction)?;
     let ranges = candidate.as_slice();
     try_sort(indices.as_mut_slice(), |&a, &b| check::compare_indices([a, b], ranges, &arena, &mut numbers))
         .map_err(construction)?;
@@ -113,6 +122,7 @@ fn prepare<'l>(
 
     let count = union.len();
     let words = encode(None, inputs, union, &arena, &frame, &mut evaluator, &mut numbers).map_err(construction)?;
+    observe_at(cancel, ErrorStage::CandidateConstruction)?;
     let mut owner = BudgetedBuffer::try_allocate(ledger, BufferLayout::for_capacity(words as u64)?)?;
     {
         let mut loan = owner.loan();
@@ -124,6 +134,7 @@ fn prepare<'l>(
     let frozen = owner.freeze(words).map_err(|(error, _)| error)?;
     let actual = Output { words: frozen.as_slice(), count };
     // 生产帧结束借用。独立核验从实际冻结帧重建平方范数，复用同一预算内的已初始化暂存。
+    observe_at(cancel, ErrorStage::CandidateValidation)?;
     check::output(source, inputs, &actual, &arena, ranges, order, &mut evaluator, &mut numbers, slots, frame_words.as_mut_slice())
         .map_err(validation)?;
     drop(indices);
@@ -133,11 +144,28 @@ fn prepare<'l>(
     drop(evaluator);
     drop(frame_words);
     drop(numbers);
+    observe_at(cancel, ErrorStage::Commit)?;
     let owner = frozen.try_prepare_shared().map_err(|(error, _)| error)?;
     Ok((owner, count))
 }
 
-fn read_frame<'a>(inputs: [RationalInputLimbs<'a>; 4], numbers: &mut Numbers<'_, '_>) -> Result<[RationalRef<'a, 'a>; 4]> {
+/// 帧按值提供的 i64 在本次调用的四组临时字上展开。外部有理幅值只读借用。
+pub(super) fn frame_inputs<'a>(
+    frame: LineProjectionFrame<'a>, words: &'a mut [[u32; 2]; 4],
+) -> [RationalInputLimbs<'a>; 4] {
+    match frame.0 {
+        Parameters::Limbs(inputs) => inputs,
+        Parameters::Integers(values) => {
+            *words = values.map(|v| {
+                let value = v.unsigned_abs();
+                [value as u32, (value >> 32) as u32]
+            });
+            core::array::from_fn(|i| integer_input(values[i], &words[i]))
+        }
+    }
+}
+
+pub(super) fn read_frame<'a>(inputs: [RationalInputLimbs<'a>; 4], numbers: &mut Numbers<'_, '_>) -> Result<[RationalRef<'a, 'a>; 4]> {
     let invalid = || Error { code: ErrorCode::ContractMismatch, stage: Some(ErrorStage::InputValidation), input_index: None };
     let canceled = cancel_at(ErrorStage::InputValidation);
     let mut check = |input| numbers.rational(input).map_err(|e| match e.code {
@@ -163,11 +191,11 @@ fn integer_input(value: i64, words: &[u32; 2]) -> RationalInputLimbs<'_> {
 fn input_bits(source: Source<'_>, inputs: [RationalInputLimbs<'_>; 4], cancel: CancellationToken<'_>) -> Result<u64> {
     let parameter_words = inputs.into_iter().map(|r| r.numerator.len().max(r.denominator.len())).max().unwrap_or(1);
     let mut k = (parameter_words as u64).checked_mul(32).ok_or_else(capacity_error)?.max(1);
-    for i in 0..source.count() {
+    for i in 0..source.edge_count() {
         let input = source.edge(i, false, cancel)?;
         k = k.max(input.maximum_component_bits(cancel)?);
     }
-    Ok(k)
+    Ok(k.max(source.points().bits(cancel)?))
 }
 
 /// 原地排序后按闭区间的单调右端归并。相接闭区间继续延伸，未覆盖退化片保留。
@@ -216,13 +244,26 @@ fn encode(
     Ok(words)
 }
 
-pub(super) fn borrowed_bytes(source: Source<'_>, frame: LineProjectionFrame<'_>) -> Result<u64> {
+pub(super) fn borrowed_bytes(
+    source: Source<'_>, frame: LineProjectionFrame<'_>, cancel: CancellationToken<'_>,
+) -> Result<u64> {
     let (borrowed, source_words) = source.borrow()?;
-    let borrowed = borrowed.checked_add(size_of::<CancellationState>() as u64).ok_or_else(capacity_error)?;
+    let state = match source {
+        Source::Parts(_) => cancel.borrowed_state_bytes(),
+        _ => size_of::<CancellationState>(),
+    };
+    let borrowed = borrowed.checked_add(state as u64).ok_or_else(capacity_error)?;
+    include_frame(borrowed, source_words, frame)
+}
+
+pub(super) fn include_frame(
+    borrowed: u64, source_words: [[usize; 2]; 3], frame: LineProjectionFrame<'_>,
+) -> Result<u64> {
     let Parameters::Limbs(frame) = frame.0 else { return Ok(borrowed); };
-    let mut spans = [[0usize; 2]; 9];
-    spans[0] = source_words;
-    for (slot, words) in spans[1..].iter_mut().zip(frame.into_iter().flat_map(|r| [r.numerator, r.denominator])) {
+    // 不同发布类型的载荷各自独立。帧的八个幅值片可相互重合或借自任一载荷。
+    let mut spans = [[0usize; 2]; 11];
+    spans[..3].copy_from_slice(&source_words);
+    for (slot, words) in spans[3..].iter_mut().zip(frame.into_iter().flat_map(|r| [r.numerator, r.denominator])) {
         *slot = span(words)?;
     }
     spans.sort_unstable();
@@ -232,7 +273,9 @@ pub(super) fn borrowed_bytes(source: Source<'_>, frame: LineProjectionFrame<'_>)
         union = union.checked_add(b.saturating_sub(a.max(end))).ok_or_else(capacity_error)?;
         end = end.max(b);
     }
-    let extra = union.checked_sub(source_words[1] - source_words[0]).ok_or_else(capacity_error)?;
+    let extra = source_words.into_iter().try_fold(union, |n, [a, b]| {
+        n.checked_sub(b.checked_sub(a).ok_or_else(capacity_error)?).ok_or_else(capacity_error)
+    })?;
     borrowed.checked_add(extra as u64).ok_or_else(capacity_error)
 }
 

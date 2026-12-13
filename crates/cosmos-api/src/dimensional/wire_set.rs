@@ -48,6 +48,10 @@ impl WireSet {
     pub fn edge(&self, index: usize) -> Option<WireEdge<'_>> { self.0.edge(index) }
     /// 读取当前边的有向来源子区间。任一索引越界返回 `None`。
     pub fn subinterval(&self, edge: usize, index: usize) -> Option<WireSubinterval<'_>> { self.0.subinterval(edge, index) }
+    /// O(1) 读取一条轮廓对应的连续展平来源范围，越界返回 `None`。
+    pub fn contour_source_range(&self, contour: usize) -> Option<core::ops::Range<usize>> {
+        self.0.contour_source_range(contour)
+    }
     /// 将当前结果的展平来源号定位到原轮廓、片段和显式邻接。
     pub fn source(&self, index: usize) -> Option<WireSource> { self.0.source(index) }
 

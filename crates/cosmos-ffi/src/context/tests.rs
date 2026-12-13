@@ -4,6 +4,7 @@ use cosmos_api::{ErrorCode, RawPoint32, bridge::{self, MaterialBooleanOperation,
 
 #[test]
 fn cancellation_binding_and_publication_keep_peak_and_failure_order() {
+    println!("对象 {} 槽 {} 字节", size_of::<Object>(), size_of::<super::Slot>());
     use crate::{cancellation::CancelOwner, status::CANCELLED};
     use std::ptr::NonNull;
 
@@ -135,4 +136,104 @@ fn material_network_retention_charges_support_once() {
         }
         assert_eq!(context.outer(0, 0).unwrap(), baseline);
     }
+}
+
+#[test]
+fn algebraic_common_keeps_shared_seeds_and_transfers_only_the_result() {
+    use crate::parts::Parts;
+    use cosmos_api::{AlgebraicDistanceGeometry, CancellationState};
+
+    let mut context = Context::new(0).unwrap();
+    let baseline = context.outer(0, 0).unwrap();
+    let seed = bridge::rectangle([0, 0], [10, 10], baseline, context.cancel()).unwrap();
+    let source = context.publish_work(Object::Region(seed), 0).unwrap();
+    let [a, b] = [1, 2].map(|radius| {
+        let object = context.get(source).unwrap();
+        let Object::Region(seed) = object else { unreachable!() };
+        let outer = context.outer(object.borrowed(None).unwrap(), 0).unwrap();
+        let expanded = bridge::offset(seed, radius, outer, context.cancel()).unwrap();
+        context.publish_work(Object::AlgebraicRegion(expanded), 0).unwrap()
+    });
+    let (left, right) = (context.get(a).unwrap(), context.get(b).unwrap());
+    let (Object::AlgebraicRegion(x), Object::AlgebraicRegion(y)) = (left, right) else { unreachable!() };
+    let resident = context.outer(0, 0).unwrap();
+    let covered = left.borrowed(Some(right)).unwrap();
+    assert_eq!(covered, resident - baseline + left.borrowed_inline() + right.borrowed_inline());
+    let stop = CancellationState::new();
+    for (outer, expected) in [(0, ErrorCode::InternalInvariantViolation), (WORKING_LIMIT, ErrorCode::BudgetExceeded)] {
+        let err = bridge::intersect_algebraic_all((x, y).into(), outer, stop.token()).err().unwrap();
+        assert_eq!(err.code, expected);
+    }
+    let outer = context.outer(covered, 0).unwrap();
+    let parts = bridge::intersect_algebraic_all((x, y).into(), outer, context.cancel()).unwrap();
+    let report = context.publish_work(Object::Parts(Parts::AlgebraicIntersection(parts)), 0).unwrap();
+    for h in [source, b, a] { context.release(h).unwrap(); }
+    let Object::Parts(Parts::AlgebraicIntersection(v)) = context.get(report).unwrap() else { unreachable!() };
+    let body = size_of_val(v.area()) + size_of_val(v.contact_curves()) + size_of_val(v.isolated_points());
+    let geometry = AlgebraicDistanceGeometry::from(v);
+    let bytes = bridge::distance_covered(geometry, v.into()).unwrap();
+    let before = context.outer(0, 0).unwrap();
+    assert_eq!(bytes, before - baseline + body as u64);
+    assert_eq!(context.take_parts(report, WORKING_LIMIT), Err(BUDGET));
+    let children = context.take_parts(report, 0).unwrap();
+    assert_eq!(context.outer(0, 0).unwrap(), before);
+    assert!(matches!(context.get(report), Err(HANDLE)));
+    for h in children { context.release(h).unwrap(); }
+    assert_eq!(context.outer(0, 0).unwrap(), baseline);
+}
+
+#[test]
+fn algebraic_wire_keeps_its_curves_and_points_until_both_are_released() {
+    use crate::parts::Parts;
+    use cosmos_api::{CancellationState, DirectedContour, DirectedFragment, WireSet, bridge::ContourClosure};
+
+    let mut context = Context::new(0).unwrap();
+    let baseline = context.outer(0, 0).unwrap();
+    let box_region = bridge::rectangle([0, 0], [10, 10], baseline, context.cancel()).unwrap();
+    let seed = context.publish_work(Object::Region(box_region), 0).unwrap();
+    let source = context.get(seed).unwrap();
+    let Object::Region(region) = source else { unreachable!() };
+    let fixed = context.outer(source.borrowed(None).unwrap(), 0).unwrap();
+    let expanded = bridge::offset(region, 2, fixed, context.cancel()).unwrap();
+    let area = context.publish_work(Object::AlgebraicRegion(expanded), 0).unwrap();
+    let paths = [
+        [DirectedFragment::Segment { start: [-4, 5], end: [14, 5] }],
+        [DirectedFragment::Segment { start: [-4, 12], end: [0, 12] }],
+    ];
+    let wire = WireSet::from_directed_contours(&paths.each_ref().map(|fragments| DirectedContour {
+        fragments, closure: ContourClosure::Open,
+    })).unwrap();
+    let line = context.publish_work(Object::Wire(wire), 0).unwrap();
+    let (a, b) = (context.get(area).unwrap(), context.get(line).unwrap());
+    let (Object::AlgebraicRegion(r), Object::Wire(w)) = (a, b) else { unreachable!() };
+    assert_eq!(a.borrowed(Some(a)).unwrap(), a.borrowed(None).unwrap());
+    let covered = a.borrowed(Some(b)).unwrap();
+    assert_eq!(covered, a.borrowed(None).unwrap() + b.borrowed(None).unwrap());
+    let stop = CancellationState::new();
+    for (outer, expected) in [(0, ErrorCode::InternalInvariantViolation), (WORKING_LIMIT, ErrorCode::BudgetExceeded)] {
+        let t = stop.token();
+        assert_eq!(bridge::clip_algebraic(w, r, false, outer, t).err().unwrap().code, expected);
+        assert_eq!(bridge::intersect_wire_algebraic_all(w, r, outer, t).err().unwrap().code, expected);
+        assert_eq!(bridge::intersect_wire_boundary(w, r.into(), outer, t).err().unwrap().code, expected);
+        assert_eq!(bridge::intersect_boundaries(r.into(), r.into(), outer, t).err().unwrap().code, expected);
+    }
+    let outer = context.outer(covered, 0).unwrap();
+    let value = bridge::intersect_wire_algebraic_all(w, r, outer, context.cancel()).unwrap();
+    assert!(!value.curves().is_empty());
+    assert_eq!(value.isolated_points().len(), 1);
+    let report = context.publish_work(Object::Parts(Parts::AlgebraicWireIntersection(value)), 0).unwrap();
+    for h in [seed, area, line] { context.release(h).unwrap(); }
+    let before = context.outer(0, 0).unwrap();
+    let Object::Parts(Parts::AlgebraicWireIntersection(v)) = context.get(report).unwrap() else { unreachable!() };
+    let body = size_of_val(v.curves()) + size_of_val(v.isolated_points());
+    assert_eq!(bridge::distance_covered(v.into(), v.into()).unwrap(), before - baseline + body as u64);
+    assert_eq!(context.take_parts(report, WORKING_LIMIT), Err(BUDGET));
+    let [zero, curves, points] = context.take_parts(report, 0).unwrap();
+    assert_eq!(zero, 0);
+    assert_eq!(context.outer(0, 0).unwrap(), before);
+    context.release(curves).unwrap();
+    let last = context.outer(0, 0).unwrap();
+    assert!(baseline < last && last < before);
+    context.release(points).unwrap();
+    assert_eq!(context.outer(0, 0).unwrap(), baseline);
 }

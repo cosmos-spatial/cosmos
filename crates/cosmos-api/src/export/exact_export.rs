@@ -17,8 +17,9 @@ macro_rules! owners {
     )*};
 }
 
-owners!(PointSet, WireSet, Region, AlgebraicRegion, OrdinaryIntersection, ConvexInset,
-    AlgebraicInset, ContactCurves, IsolatedPoints, ErosionCurves, ErosionPoints,
+owners!(PointSet, WireSet, Region, AlgebraicRegion, crate::RoundUnionTrace, crate::RoundIntersectionTrace,
+    crate::RoundBooleanTrace, crate::AlgebraicWireIntersection, OrdinaryIntersection, ConvexInset,
+    AlgebraicInset, crate::AlgebraicOrdinaryIntersection, ContactCurves, IsolatedPoints, ErosionCurves, ErosionPoints,
     WireIntersection, WireIsolatedPoints, Point, NearestPoints, AlgebraicNearestPoints, OffsetNearestPoints);
 
 owners!(Option<NearestPoints>, Option<AlgebraicNearestPoints>, Option<OffsetNearestPoints>);

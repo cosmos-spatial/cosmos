@@ -24,12 +24,13 @@ pub struct MeasureCost {
     pub borrowed_bytes: u64,
     pub peak_controlled_bytes: u64,
     pub result_allocation_bytes: u64,
+    /// 输入边、经过行或投影区间总数。投影计入零长单点。
     pub edge_count: usize,
     pub full_circle_walk_count: usize,
     pub refinement_rounds: u32,
 }
 
-/// 普通区域自持的有证面积及全部边界长，包括孔边界。
+/// 普通或代数区域自持的有证面积及全部边界长，包括孔边界。
 pub struct PublishedRegionMeasure(pub(super) SharedBuffer<u32>);
 
 impl PublishedRegionMeasure {
@@ -47,7 +48,8 @@ impl PublishedRegionMeasure {
     }
 }
 
-/// 普通线集一维几何支撑自持的有证长度。
+/// 自持的有证长度。线集、普通交接触曲段和代数余曲按几何支撑覆盖计一次。
+/// 闭投影只计实际占用，保留间隙，单点为零。有向行程按选中的每次实际经过分别累加，反向重走也计正长。
 pub struct PublishedWireLength(pub(super) SharedBuffer<u32>);
 
 impl PublishedWireLength {

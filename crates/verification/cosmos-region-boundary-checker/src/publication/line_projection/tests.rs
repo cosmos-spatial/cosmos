@@ -5,10 +5,10 @@ use cosmos_intersection::ArcDirection;
 use cosmos_runtime::{LedgerState, ResourceLedger};
 use cosmos_support_checker::{DirectedContour, publish_integer_support};
 
-const CANCEL: CancellationToken<'static> = CancellationToken::empty();
-const AXIS: Frame<'static> = Frame::from_integers([0, 0], [1, 0]);
+pub(super) const CANCEL: CancellationToken<'static> = CancellationToken::empty();
+pub(super) const AXIS: Frame<'static> = Frame::from_integers([0, 0], [1, 0]);
 
-fn rectangle([xmin, ymin, xmax, ymax]: [i32; 4]) -> [DirectedFragment; 4] {
+pub(super) fn rectangle([xmin, ymin, xmax, ymax]: [i32; 4]) -> [DirectedFragment; 4] {
     let corners = [[xmin, ymin], [xmax, ymin], [xmax, ymax], [xmin, ymax]];
     std::array::from_fn(|i| DirectedFragment::Segment {
         start: corners[i],
@@ -16,15 +16,15 @@ fn rectangle([xmin, ymin, xmax, ymax]: [i32; 4]) -> [DirectedFragment; 4] {
     })
 }
 
-fn area(contours: &[&[DirectedFragment]]) -> PublishedRegion {
+pub(super) fn area(contours: &[&[DirectedFragment]]) -> PublishedRegion {
     publish_integer_contours(contours, None, CANCEL, 0).unwrap()
 }
 
 fn ledger(source: Source<'_>, frame: Frame<'_>, limit: u64) -> ResourceLedger {
-    ResourceLedger::new(borrowed_bytes(source, frame).unwrap(), control(0).unwrap(), limit, WORKING_SET_LIMIT).unwrap()
+    ResourceLedger::new(borrowed_bytes(source, frame, CANCEL).unwrap(), control(0).unwrap(), limit, WORKING_SET_LIMIT).unwrap()
 }
 
-fn clean(ledger: &ResourceLedger) {
+pub(super) fn clean(ledger: &ResourceLedger) {
     let snapshot = ledger.snapshot();
     assert_eq!(snapshot.state, LedgerState::Sealed);
     assert_eq!(snapshot.pending, 0);

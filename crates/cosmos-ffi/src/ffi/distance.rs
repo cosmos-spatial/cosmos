@@ -6,6 +6,7 @@ use crate::{
     abi::Handle,
     context::Context,
     object::Object,
+    parts::Parts,
     status::{ARGUMENT, HANDLE, RANGE, Result, Status, kernel},
 };
 use cosmos_api::{
@@ -29,6 +30,38 @@ impl Operand {
             Self { owner, index: 0, member: 0, kind: 0, end: 0 }
         } else {
             Self { owner, index, member: 0, kind: 1, end: 0 }
+        }
+    }
+
+    /// @brief SET 和 BOUNDARY 只属于通用净距。专用量测和旧整对象仍按原资格借用。
+    /// @post 只借当前上下文内的活槽。分维对象按全部有效部分判空，形状维数不参与。
+    /// @complexity O(1) 取得表及计数，不分配。释放或拆分前不得保留本次借用。
+    fn borrow_metric(self, context: &Context) -> Result<(Geometry<'_>, bool)> {
+        const SET: u32 = 6;
+        const BOUNDARY: u32 = 7;
+        if !matches!(self.kind, SET | BOUNDARY) { return self.borrow(context); }
+        let owner = context.get(self.owner)?;
+        if self.index != 0 || self.member != 0 || self.end != 0 { return Err(ARGUMENT); }
+        if self.kind == BOUNDARY {
+            // 只选已发布区域本身的真边界。完整交和内缩的其他维度须由调用方显式区分。
+            return match owner {
+                Object::Region(r) => Ok((Geometry::Boundary(r.into()), r.is_empty())),
+                Object::AlgebraicRegion(r) => Ok((Geometry::Boundary(r.into()), r.is_empty())),
+                _ => Err(HANDLE),
+            };
+        }
+        match owner {
+            Object::PointSet(v) => Ok((v.into(), v.is_empty())),
+            Object::Parts(Parts::RegionIntersection(v)) => Ok((v.into(), v.is_empty())),
+            Object::Parts(Parts::AlgebraicIntersection(v)) => Ok((v.into(), v.is_empty())),
+            Object::Parts(Parts::WireIntersection(v)) => Ok((v.into(), v.is_empty())),
+            Object::Parts(Parts::AlgebraicWireIntersection(v)) => Ok((v.into(), v.is_empty())),
+            Object::ContactCurves(v) => Ok((v.into(), v.curve_count() == 0)),
+            Object::IsolatedPoints(v) => Ok((v.into(), v.point_count() == 0)),
+            Object::WireIsolatedPoints(v) => Ok((v.into(), v.point_count() == 0)),
+            Object::ErosionCurves(v) => Ok((v.into(), v.is_empty())),
+            Object::ErosionPoints(v) => Ok((v.into(), v.is_empty())),
+            _ => owner.distance_operand(),
         }
     }
 
@@ -121,8 +154,8 @@ pub unsafe extern "C" fn cosmos_v1_distance_between(ctx: *mut Opaque, a: Operand
     unsafe { work(ctx, |context| {
         output(ctx, out)?;
         context.outer(0, DISTANCE_CONTROL)?;
-        let (left, left_empty) = a.borrow(context)?;
-        let (right, right_empty) = b.borrow(context)?;
+        let (left, left_empty) = a.borrow_metric(context)?;
+        let (right, right_empty) = b.borrow_metric(context)?;
         let result = if left_empty || right_empty {
             None
         } else {

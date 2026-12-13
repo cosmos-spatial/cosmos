@@ -12,7 +12,7 @@ mod scratch;
 pub use cost::two_buffer_control_cost;
 pub use compact_cost::compact_control_cost;
 pub use shared::PreparedResult;
-pub use shared_cost::{shared_result_control_cost, three_shared_results_control_cost, two_shared_results_control_cost};
+pub use shared_cost::{four_shared_results_control_cost, shared_result_control_cost, three_shared_results_control_cost, two_shared_results_control_cost};
 pub use shared_query_planning_cost::shared_result_query_planning_control_cost;
 pub use scratch::BudgetedScratch;
 
