@@ -1,6 +1,5 @@
 //! 在冻结经过目录中按行程和开部归属读取解析曲段。
-mod input;
-use input::VisitInput;
+use super::super::visit_input::VisitInput;
 use super::{MeasureCost, PublishedWireLength, WireLengthScope as Scope, entry, source::Source};
 use crate::{
     PublishedWireSourceOrder, PublishedWireVisitReport, RegionComponentLocation as Hit, WireSourceSpan, WireSourceVisit,
@@ -24,7 +23,7 @@ impl<'a> Window<'a> {
         let error = |code| Error { code, stage: Some(ErrorStage::InputValidation), input_index: None };
         if rows.start > rows.end { return Err(error(ErrorCode::ContractMismatch)); }
         let order = order.into();
-        if !order.valid(scope, rows.end) { return Err(error(ErrorCode::ResultIndexOutOfRange)); }
+        if rows.end > order.len() || !order.valid(scope) { return Err(error(ErrorCode::ResultIndexOutOfRange)); }
         Ok(Self { order, rows, scope })
     }
 

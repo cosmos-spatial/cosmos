@@ -44,7 +44,7 @@ fn dimension_code(value: RegionIntersectionDimension) -> i32 {
 }
 
 /// 所有字段来自同一份已核关系。明确排列内、边、外，不依赖原生枚举的物理布局。
-fn matrix(r: RegionRelation) -> RegionMatrix {
+pub(super) fn matrix(r: RegionRelation) -> RegionMatrix {
     use RegionPointLocation::{Boundary, Exterior, Interior};
     let order = [Interior, Boundary, Exterior];
     RegionMatrix {

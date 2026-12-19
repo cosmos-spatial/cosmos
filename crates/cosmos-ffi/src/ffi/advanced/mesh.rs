@@ -260,35 +260,34 @@ unsafe fn with_polygon<T>(
 
 #[cfg(test)]
 mod tests {
+    use crate::ffi::test_context::Opened;
     use super::*;
     use crate::status::BUDGET;
 
     #[test]
     fn complete_polygon_budget_is_checked_before_invalid_ring() {
-        let mut context = Context::new(0).unwrap();
+        let mut context = Opened::new();
         let points = [Point { x: 0, y: 0 }; 3];
         let rings = [Contour { first: 0, count: 2 }];
         let value = Polygon { points: points.as_ptr(), rings: rings.as_ptr(), point_count: 2, ring_count: 1 };
-        let ctx = (&mut context as *mut Context).cast::<Opaque>();
         let mut out = 91;
-        // Safety：所有数组真实存在。环的几何长度不合合同，只有通过准入才应读到。
+        // Safety：本线程独占打开的上下文。所有数组真实存在。环的几何长度不合合同，只有通过准入才应读到。
         unsafe {
-            let overlap = Polygon { points: points.as_ptr().add(1), ..value };
-            assert_eq!(cosmos_v1_constrained_delaunay(ctx, value, &mut out), ARGUMENT);
-            assert_eq!(cosmos_v1_minkowski(ctx, value, value, &mut out), ARGUMENT);
-            context.leave_test_budget(TABLE_CONTROL + (size_of_val(&points) + size_of_val(&rings)) as u64 - 1);
-            assert_eq!(cosmos_v1_minkowski(ctx, value, value, &mut out), ARGUMENT);
-            assert_eq!(cosmos_v1_minkowski(ctx, value, overlap, &mut out), BUDGET);
+            let overlap = Polygon { points: points[1..].as_ptr(), ..value };
+            assert_eq!(cosmos_v1_constrained_delaunay(context.raw(), value, &mut out), ARGUMENT);
+            assert_eq!(cosmos_v1_minkowski(context.raw(), value, value, &mut out), ARGUMENT);
+            context.with(|live| live.leave_test_budget(TABLE_CONTROL + (size_of_val(&points) + size_of_val(&rings)) as u64 - 1));
+            assert_eq!(cosmos_v1_minkowski(context.raw(), value, value, &mut out), ARGUMENT);
+            assert_eq!(cosmos_v1_minkowski(context.raw(), value, overlap, &mut out), BUDGET);
         }
         assert_eq!(out, 91);
 
-        let mut context = Context::new(0).unwrap();
-        let ctx = (&mut context as *mut Context).cast::<Opaque>();
-        context.leave_test_budget(TABLE_CONTROL + (size_of_val(&points[..2]) + size_of_val(&rings)) as u64 - 1);
+        let mut context = Opened::new();
+        context.with(|live| live.leave_test_budget(TABLE_CONTROL + (size_of_val(&points[..2]) + size_of_val(&rings)) as u64 - 1));
         // Safety：同份两个只读数组仍存活，未借用第三个点。
         unsafe {
-            assert_eq!(cosmos_v1_constrained_delaunay(ctx, value, &mut out), BUDGET);
-            assert_eq!(cosmos_v1_minkowski(ctx, value, value, &mut out), BUDGET);
+            assert_eq!(cosmos_v1_constrained_delaunay(context.raw(), value, &mut out), BUDGET);
+            assert_eq!(cosmos_v1_minkowski(context.raw(), value, value, &mut out), BUDGET);
         }
         assert_eq!(out, 91);
     }

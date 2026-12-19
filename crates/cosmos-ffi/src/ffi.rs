@@ -11,6 +11,8 @@ mod parts;
 mod point;
 mod rational;
 mod query;
+#[cfg(test)]
+mod test_context;
 mod topology;
 mod views;
 

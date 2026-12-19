@@ -1,3 +1,8 @@
+mod algebraic_parts;
+mod section;
+pub(crate) use section::section;
+pub(crate) use algebraic_parts::project_parts;
+
 use crate::{CancellationToken, Region, Result, WireSet};
 use cosmos_region_boundary_checker::{project_published_region, project_published_wire};
 use core::mem::size_of;
@@ -5,8 +10,42 @@ use core::mem::size_of;
 pub use cosmos_intersection::RationalInputLimbs as ProjectionRational;
 pub use cosmos_region_boundary_checker::{
     LineProjectionCost, LineProjectionFrame, LineProjectionFrameView, ProjectedInterval, ProjectionGap,
-    PublishedLineProjection as LineProjection,
+    PublishedLineProjection as LineProjection, ProjectionMinimum, ProjectionWidthKind,
 };
+
+pub use cosmos_region_boundary_checker::{
+    AlgebraicProjectedInterval, AlgebraicProjectedScalar, AlgebraicProjectionFrameView, AlgebraicProjectionGap,
+    PublishedAlgebraicProjection as AlgebraicProjection,
+};
+
+impl crate::AlgebraicRegion {
+    /// @brief 将含高次端点的闭材料正交投影到有理直线，参数按 O+t d 解释。
+    /// @pre 锚和方向为规范有理数，方向非零。空区域仍核帧。
+    /// @post 返回自持、按参数严格分离的闭区间。只按真值合并相接处，不折线化圆弧。
+    /// @complexity E 个边界片，O(E log(E+1)) 次精确比较，空间按实际端点记录和根式运算计。
+    /// @thread_safety 同步只读，失败不交付部分投影。
+    pub fn project_onto_line(&self, frame: LineProjectionFrame<'_>) -> Result<AlgebraicProjection> {
+        self.project_onto_line_with_cancel(frame,CancellationToken::empty())
+    }
+
+    /// 校验输入前、构造和核验期间及交付前观察取消。
+    pub fn project_onto_line_with_cancel(
+        &self, frame: LineProjectionFrame<'_>, cancel: CancellationToken<'_>,
+    ) -> Result<AlgebraicProjection> {
+        self.project_onto_line_with_cost(frame,cancel).map(|(p,_)| p)
+    }
+
+    /// 同时给出借用、受控峰值、冻结费用和实际参与的全部边界片数。
+    pub fn project_onto_line_with_cost(
+        &self, frame: LineProjectionFrame<'_>, cancel: CancellationToken<'_>,
+    ) -> Result<(AlgebraicProjection, LineProjectionCost)> {
+        let control = size_of::<(
+            [&Self;4], [LineProjectionFrame<'_>;4], [CancellationToken<'_>;4],
+            [Result<AlgebraicProjection>;3], [Result<(AlgebraicProjection, LineProjectionCost)>;4],
+        )>() + size_of::<Self>() - size_of::<cosmos_region_boundary_checker::PublishedAlgebraicRegion>();
+        cosmos_region_boundary_checker::project_published_algebraic_region(&self.0,frame,cancel,control as u64)
+    }
+}
 
 impl Region {
     /// 将有限闭材料正交投影到有理直线。返回自持的精确闭区间集。

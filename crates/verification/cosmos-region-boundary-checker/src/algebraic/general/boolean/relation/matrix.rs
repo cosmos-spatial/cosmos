@@ -12,6 +12,9 @@ pub struct RegionRelation {
 }
 
 impl RegionRelation {
+    /// 只供静态报告从已核冻结的九格字恢复，顺序固定为内、边、外。
+    pub(in crate::algebraic::general) fn from_cells(cells: [[D; 3]; 3]) -> Self { Self { cells } }
+
     /// 左侧处于 row、右侧处于 column 的点集的最高维度。
     pub fn dimension(self, row: Location, column: Location) -> D {
         self.cells[row as usize][column as usize]

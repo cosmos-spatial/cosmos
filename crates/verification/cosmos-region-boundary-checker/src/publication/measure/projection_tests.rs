@@ -38,7 +38,7 @@ fn disjoint_enclosures_rebinding_and_mutated_actual_words_are_rejected() -> Resu
             let err = enclose(&ctx, ctx.unsigned(x)?, ctx.unsigned(y)?).err().unwrap();
             assert_eq!(err.code, ErrorCode::CandidateRejected);
         }
-        let cert = evaluate(source, 64, &ctx, true, CANCEL)?.unwrap();
+        let cert = evaluate(source, 64, &ctx, &ledger, true, CANCEL)?.unwrap();
         assert!(cert.area.is_none() && cert.satisfies(&ctx)?);
         let mut words = vec![0; result::encode(&cert, None, CANCEL)?];
         result::encode(&cert, Some(&mut words), CANCEL)?;

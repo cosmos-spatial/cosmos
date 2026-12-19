@@ -47,7 +47,7 @@ fn measure_checker_rejects_actual_wrong_precision_unit_and_endpoint_amplitudes()
     let source_2 = publish_disk_union(&[disk(0, 0, 10)], CANCEL, 0).unwrap();
     let ledger = ledger(source, 128 * 1024);
     let context = cosmos_numeric::dyadic::DyadicContext::new(88, &ledger, CANCEL);
-    let cert = evaluate(source, 24, &context, true, CANCEL).unwrap().unwrap();
+    let cert = evaluate(source, 24, &context, &ledger, true, CANCEL).unwrap().unwrap();
     let mut actual = vec![0u32; result::encode(&cert, None, CANCEL).unwrap()];
     result::encode(&cert, Some(&mut actual), CANCEL).unwrap();
     let error = result::check(&actual, Source::Region(&source_2), 24, &cert, &context, CANCEL).unwrap_err();
@@ -114,7 +114,7 @@ fn ordinary_contact_identity_actual_borrowing_and_late_exits() -> cosmos_foundat
     let test = make(crate::region_boolean::WORKING_SET_LIMIT)?;
     {
         let ctx = cosmos_numeric::dyadic::DyadicContext::new(96, &test, token);
-        let cert = evaluate(source, 32, &ctx, true, token)?.unwrap();
+        let cert = evaluate(source, 32, &ctx, &test, true, token)?.unwrap();
         assert!(cert.area.is_none());
         let mut words = vec![0u32; result::encode(&cert, None, token)?];
         result::encode(&cert, Some(&mut words), token)?;

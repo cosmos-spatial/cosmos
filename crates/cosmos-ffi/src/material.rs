@@ -12,6 +12,14 @@ pub(crate) fn boolean(
         context.outer(left.borrowed(Some(right))?, control)
     };
     match (left, right) {
+        (Object::AlgebraicProjection(a), Object::AlgebraicProjection(b)) if matches!(op, Union | Intersection) => {
+            context.outer(0, control)?;
+            if op == Union {
+                bridge::algebraic_projection::unite(a, b, outer()?, context.cancel())
+            } else {
+                bridge::algebraic_projection::intersect(a, b, outer()?, context.cancel())
+            }.map(Object::AlgebraicProjection)
+        }
         (Projection(a), Projection(b)) if matches!(op, Union | Intersection) => {
             context.outer(0, control)?;
             if op == Union {

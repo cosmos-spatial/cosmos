@@ -29,6 +29,26 @@ impl<'l> DyadicContext<'l, '_> {
 
     pub fn zero(&self) -> DyadicInterval<'l> { self.range(Value::zero(), Value::zero()) }
 
+    /// @brief 在本上下文的二进格上，按精确有符号整数恢复两个界，保留每个低位。
+    /// @pre 两个整数分别为下界和上界乘 2^fraction_bits 后的值。幅值低字在前，非零无高零。
+    /// @post 负零、符号矛盾、非规范幅值与逆序均失败。只借输入到复制完成，取消时无结果。
+    /// @complexity n 个幅值字，时间与空间均为 O(n+1)，堆幅值按实际长度计入本轮账目。
+    /// @thread_safety 同步复制，结果不持有输入或其他工作格的视图。
+    pub fn from_grid_bounds(
+        &self, lower: (IntegerSign, &[u32]), upper: (IntegerSign, &[u32]),
+    ) -> Result<DyadicInterval<'l>> {
+        self.observe()?;
+        let read = |(sign, words): (IntegerSign, &[u32])| {
+            if words.last() == Some(&0) || words.is_empty() != matches!(sign, IntegerSign::Zero) {
+                return Err(invariant());
+            }
+            Value::from_limbs(words, matches!(sign, IntegerSign::Negative), self)
+        };
+        let (lo, hi) = (read(lower)?, read(upper)?);
+        if lo.cmp(&hi, self)? == Greater { return Err(invariant()); }
+        Ok(self.range(lo, hi))
+    }
+
     /// 以向外舍入包围精确的规范分子/正分母。幅值低字在前。
     /// 算术工作区按实际自然数和工作精度准入，无共享可写状态。零幅值当且仅当符号为零。
     pub fn ratio(&self, sign: IntegerSign, n: &[u32], d: &[u32]) -> Result<DyadicInterval<'l>> {

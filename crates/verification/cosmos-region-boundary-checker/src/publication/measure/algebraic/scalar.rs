@@ -45,7 +45,7 @@ fn ratio<'l>(ctx: &DyadicContext<'l, '_>, n: i128, d: u64) -> Result<DyadicInter
     ctx.ratio(sign, &numerator[..width], &denominator[..if denominator[1] == 0 { 1 } else { 2 }])
 }
 
-fn rational<'l>(ctx: &DyadicContext<'l, '_>, q: Rational<'_>) -> Result<DyadicInterval<'l>> {
+pub(in crate::publication::measure) fn rational<'l>(ctx: &DyadicContext<'l, '_>, q: Rational<'_>) -> Result<DyadicInterval<'l>> {
     let sign = match q.sign() {
         -1 => IntegerSign::Negative,
         0 => IntegerSign::Zero,
@@ -90,7 +90,7 @@ pub(super) fn expanded<'l>(
     Ok(Some(ctx.mul(&numerator, &inverse)?))
 }
 
-fn reciprocal<'l>(
+pub(in crate::publication::measure) fn reciprocal<'l>(
     ctx: &DyadicContext<'l, '_>, d: &DyadicInterval<'l>,
 ) -> Result<Option<DyadicInterval<'l>>> {
     require(matches!(d.upper().0, IntegerSign::Positive))?;

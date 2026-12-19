@@ -31,6 +31,8 @@ pub use wire_transition::WireSourceTransition;
 pub use wire_junction::WireSourceJunction;
 pub(crate) mod wire_visits;
 pub use wire_visits::{WireVisitReport, trace_wire_visits, trace_wire_visits_with_cancel};
+mod wire_visit_runs;
+pub use wire_visit_runs::WireVisitRuns;
 mod wire_sources;
 pub use wire_sources::{WireSourcePartition, WireSourceSpan, WireSourceOrder, WireSourceVisit, WireVisitBoundary, WireSourceRuns};
 pub use input::RegionRef;

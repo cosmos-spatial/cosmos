@@ -7,5 +7,6 @@ pub use entry::{intersect_projections, unite_projections};
 mod merge;
 pub(super) use entry::{borrowed, same_frame};
 mod operation;
+pub(crate) use operation::Operation as ProjectionSetOperation;
 #[cfg(test)]
 mod tests;

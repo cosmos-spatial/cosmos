@@ -23,6 +23,7 @@ pub(crate) mod separate;
 mod shape;
 pub(crate) mod similarity;
 mod verify;
+mod visit_input;
 pub(crate) mod wire_runs;
 mod wire_runs_check;
 #[cfg(test)]

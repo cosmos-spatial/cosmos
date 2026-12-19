@@ -96,6 +96,11 @@ pub(super) fn budget(
                 .ok_or_else(capacity_error)?;
             (bytes, super::algebraic::control(outer)?)
         }
+        Source::AlgebraicProjection(_) => {
+            let bytes = source.borrowed_bytes()?.checked_add(cancel.borrowed_state_bytes() as u64)
+                .ok_or_else(capacity_error)?;
+            (bytes, super::algebraic_projection::control(outer)?)
+        }
         Source::Projection(_) => {
             let bytes = source.borrowed_bytes()?.checked_add(cancel.borrowed_state_bytes() as u64)
                 .ok_or_else(capacity_error)?;
@@ -138,7 +143,7 @@ pub(super) fn execute(
     result
 }
 
-/// 整次计算使用恒定数量的活动数值。临时幅值按本轮实际界和输入位长计费。
+/// 活动区间数量有界。代数投影另按最大单端点的实际节点与本轮幅值暂存。
 /// 总宽度尚不足时释放本轮全部证据，再以倍增的附加位数计算。限额或算术容量不足即退出。
 fn prepare<'l>(
     source: Source<'_>, requested: u32, ledger: &'l ResourceLedger, cancel: CancellationToken<'_>,
@@ -152,7 +157,7 @@ fn prepare<'l>(
         rounds += 1;
         let p = u64::from(requested).checked_add(guard).ok_or_else(capacity_error)?;
         let ctx = DyadicContext::new(p, ledger, cancel);
-        if let Some(cert) = evaluate(source, requested, &ctx, consolidate_circles, cancel).map_err(construction)?
+        if let Some(cert) = evaluate(source, requested, &ctx, ledger, consolidate_circles, cancel).map_err(construction)?
             && cert.satisfies(&ctx).map_err(construction)?
         {
             let circles = cert.circle_walks;

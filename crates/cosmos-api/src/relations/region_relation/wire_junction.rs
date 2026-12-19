@@ -53,7 +53,31 @@ impl crate::WireVisitReport {
 }
 
 // 两种读法只在查找来源邻接与实际行时分派。材料接点由相同的有向规则判定。
-trait DirectedRows {
+pub(super) trait DirectedRows {
+    /// 同一来源的冻结目录只由绑定它的包装调用。空范围的点取出行起点，仅开放终点取入行。
+    /// 整圈必须从位置零开始，缺少接缝点的整周保留为两端都开的区间。
+    fn run_at(&self, runs: &cosmos_region_boundary_checker::PublishedWireSourceRuns<'_>, i: usize)
+        -> Option<super::WireSourceRun<'_>>
+    {
+        use super::WireSourceRun;
+        let [a, b] = runs.cells(i)?;
+        let rows = runs.rows();
+        let [first, tail] = runs.row_ranges(i)?;
+        if first.is_empty() {
+            let at = if first.start == rows.end {
+                self.after(first.start.checked_sub(1)?)?
+            } else {
+                self.before(first.start)?
+            };
+            return Some(WireSourceRun::Point { at });
+        }
+        if runs.is_closed() && a == 0 && first.end == rows.end {
+            return Some(WireSourceRun::Cycle { rows });
+        }
+        let second = (!tail.is_empty()).then_some(tail);
+        Some(WireSourceRun::Span { first, second, start_included: a % 2 == 0, end_included: b % 2 == 0 })
+    }
+
     fn original(&self, id: usize) -> Option<crate::WireSource>;
     fn rows(&self, id: usize) -> Option<Range<usize>>;
     fn visit(&self, i: usize) -> Option<crate::WireSourceVisit<'_>>;

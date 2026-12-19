@@ -150,7 +150,7 @@ fn prepare<'l>(
 }
 
 /// 帧按值提供的 i64 在本次调用的四组临时字上展开。外部有理幅值只读借用。
-pub(super) fn frame_inputs<'a>(
+pub(crate) fn frame_inputs<'a>(
     frame: LineProjectionFrame<'a>, words: &'a mut [[u32; 2]; 4],
 ) -> [RationalInputLimbs<'a>; 4] {
     match frame.0 {
@@ -176,6 +176,16 @@ pub(super) fn read_frame<'a>(inputs: [RationalInputLimbs<'a>; 4], numbers: &mut 
     let [x, y, a, b] = [check(x)?, check(y)?, check(a)?, check(b)?];
     if matches!([a.numerator().sign(), b.numerator().sign()], [IntegerSign::Zero, IntegerSign::Zero]) { return Err(invalid()); }
     Ok([x, y, a, b])
+}
+
+/// 为代数投影复用相同的有理幅值、既约性和非零方向合同。此处仅验证帧。
+pub(crate) fn validate_frame(
+    inputs: [RationalInputLimbs<'_>; 4], ledger: &ResourceLedger, cancel: CancellationToken<'_>,
+) -> Result<()> {
+    let words = inputs.iter().map(|r| r.numerator.len().max(r.denominator.len())).max().unwrap_or(1);
+    let bits = (words as u64).checked_mul(32).ok_or_else(capacity_error)?.max(1);
+    let mut numbers = Numbers::new(bits, ledger, cancel).map_err(cancel_at(ErrorStage::InputValidation))?;
+    read_frame(inputs, &mut numbers).map(|_| ())
 }
 
 fn integer_input(value: i64, words: &[u32; 2]) -> RationalInputLimbs<'_> {
@@ -254,6 +264,13 @@ pub(super) fn borrowed_bytes(
     };
     let borrowed = borrowed.checked_add(state as u64).ok_or_else(capacity_error)?;
     include_frame(borrowed, source_words, frame)
+}
+
+/// 将另一种自持投影的单一冻结载荷与重借的帧幅值合并计费。基础费用已含完整冻结分配。
+pub(crate) fn include_image_frame(
+    borrowed: u64, words: &[u32], frame: LineProjectionFrame<'_>,
+) -> Result<u64> {
+    include_frame(borrowed,[span(words)?,[0;2],[0;2]],frame)
 }
 
 pub(super) fn include_frame(

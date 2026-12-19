@@ -16,7 +16,8 @@ fn same_and_distinct_projection_handles_restore_the_exact_context_charge() {
     let other = publish(&mut context, 5);
     let resident = context.outer(0, 0).unwrap();
     for right in [left, other] {
-        let (a, b, outer) = inputs(&context, left, right, COMPARE).unwrap();
+        let (Object::Projection(a), Object::Projection(b), outer) = inputs(&context, left, right, COMPARE).unwrap()
+            else { panic!("普通投影输入类型错误"); };
         let (_, cost) = a.compare_gap_nm_with_cost(b, 3, context.cancel()).unwrap();
         assert_eq!(outer + cost.borrowed_bytes, resident + COMPARE);
         let (_, cost) = a.closest_span_with_cost(b, context.cancel()).unwrap();

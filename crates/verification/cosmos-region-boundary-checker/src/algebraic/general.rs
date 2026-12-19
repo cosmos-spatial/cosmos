@@ -59,9 +59,13 @@ pub use wire_buffer::{PublishedRoundBooleanTrace, RoundBooleanSpan, RoundBoundar
 pub use point_buffer::buffer_published_points;
 pub use grid::{GridArithmetic, GridScalar};
 pub use erosion::{PublishedErosion,PublishedErosionCurves,PublishedErosionPoints,erode_published_region};
+pub use metric::scene;
 pub use metric::{AlgebraicDistanceSource, AlgebraicMetricDistanceNm, AlgebraicMetricExpression,
     AlgebraicMetricScalar, PublishedAlgebraicNearestPoints, algebraic_distance_borrowed_bytes,
     nearest_algebraic_published_points};
+pub use metric::{AlgebraicProjectedInterval, AlgebraicProjectionGap, AlgebraicProjectedScalar,
+    AlgebraicProjectionFrameView, PublishedAlgebraicProjection, project_published_algebraic_region};
+pub use metric::algebraic_projection_ops;
 pub use nearest::{DistanceNm, DistanceSource, PublishedNearestPoints, nearest_published_points, ordinary_distance_borrowed_bytes};
 pub use nearest::{OffsetDistanceNm, OffsetDistanceOperands, OffsetNearestCoordinate, OffsetSquaredDistance,
     PublishedOffsetNearestPoints, nearest_offset_published_points, nearest_offset_with_resident_control};

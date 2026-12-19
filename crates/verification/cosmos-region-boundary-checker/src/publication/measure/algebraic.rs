@@ -1,5 +1,5 @@
 //! 对已核代数材料和正长接触曲段直接积分，无须转换为普通数域。
-mod scalar;
+pub(super) mod scalar;
 #[cfg(test)]
 mod tests;
 

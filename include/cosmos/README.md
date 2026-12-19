@@ -369,7 +369,7 @@ if (status == COSMOS_OK && r.covers && !r.contains_in_interior && r.intersects) 
 
 - 只需最短距离时，将整个报告作为 `cosmos_v1_distance_between` 的 `COSMOS_OPERAND_SET` 操作数。共边和孤点也参与比较。
 - 需要单独几何时，预留三个槽，调用 `cosmos_v1_take_parts`。按顺序取得代数区域、接触曲段、孤点。后两项共用 `COSMOS_KIND_EROSION_CURVES` 和 `COSMOS_KIND_EROSION_POINTS` 的读取接口。空项也有句柄。成功后原报告失效，三个句柄须分别释放。
-- 面积和长度分别对区域及曲段调用 `cosmos_v1_measure`。代数报告及分项不支持直接投影。只关心正面积重叠时可直接用 `cosmos_v1_intersection`，仅共边或仅相切时得到空区域。
+- 面积和长度分别对区域及曲段调用 `cosmos_v1_measure`。整份代数报告与各分项都可用 `cosmos_v1_project_algebraic` 投影。只关心正面积重叠时可直接用 `cosmos_v1_intersection`，仅共边或仅相切时得到空区域。
 
 [完整 C11 示例](../../scripts/bridge/algebraic-intersection.c)包含同一份交集的三种分量、交换操作数、预取消以及槽位不足时的重试。
 
@@ -384,9 +384,24 @@ if (status == COSMOS_OK && r.covers && !r.contains_in_interior && r.intersects) 
 | 全部覆盖，包括只接触一个点 | `intersection_all` | 直径及独立切点 |
 | 只接触真边界的位置 | `intersect_boundaries` | 直径两端及独立切点 |
 
-前两项返回 `COSMOS_KIND_EROSION_CURVES`，可直接测长。后两项返回 `COSMOS_KIND_ALGEBRAIC_WIRE_INTERSECTION`，可以整份作 `SET` 求距。`shape.edges` 和 `shape.points` 分别统计曲段和孤点，切口随曲段读取。保留两个空槽调用 `take_parts`，输出依次为 0、解析曲段和孤点表。后两项即使为空也各自释放。上述解析结果不支持直接投影。
+前两项返回 `COSMOS_KIND_EROSION_CURVES`，可直接测长。后两项返回 `COSMOS_KIND_ALGEBRAIC_WIRE_INTERSECTION`，可以整份作 `SET` 求距。`shape.edges` 和 `shape.points` 分别统计曲段和孤点，切口随曲段读取。保留两个空槽调用 `take_parts`，输出依次为 0、解析曲段和孤点表。后两项即使为空也各自释放。可对整份报告、解析曲段或孤点表调用 `cosmos_v1_project_algebraic`。
 
 `intersect_boundaries` 也接受两份普通或代数区域，只取双方真边界的共同部分。孔壁或岛边重合时保留共段，段上的点不再另列。普通区域与线集用 `intersection`、`difference` 仍返回线集，用 `intersection_all` 返回 `COSMOS_KIND_WIRE_INTERSECTION`。参见[线面求交 C11 示例](../../scripts/bridge/algebraic-wire.c)。
+
+## 查询一批成品材料的邻居和违规
+
+[静态场景示例](../../scripts/bridge/scene.c)把带孔铜区、两个局部焊盘、一条圆端走线和远处焊盘作为五件独立材料。调用 `cosmos_v1_query_scene` 后可释放输入句柄。报告保留业务标识、原号、九格、冲突和精确见证。要继续查询完整普通交，请保留相应几何。所有位置从 0 开始。
+
+| 问题 | 操作 |
+|---|---|
+| 一条走线附近有哪些对象 | `scene_object` 读关联数，`scene_incident` 取行号，`scene_pair` 检查 `neighbor`。半径内含等号 |
+| 两件材料是相切还是覆盖 | 读取行中 `relation`，较小原号对应矩阵的行。点接触、共边和共同开面分别是 0、1、2 维 |
+| 哪些规则失败 | 遍历行内 `conflicts`，用 `scene_conflict` 取原规则号，再用 `scene_rule` 读回原方向与限值。全批在前，指定在后，重复条件保留 |
+| 最近点在哪里 | `scene_witness` 传 `COSMOS_SCENE_MATERIAL`，或为正包覆余量传 `COSMOS_SCENE_BOUNDARY`。未记录的量测写零。非零句柄用 `compare_distance`、`distance_pair` 和 `distance_node`，使用后独立释放 |
+
+两个规则端都填 `COSMOS_SCENE_ALL` 表示全批，两端也可分别指定对象原号。包覆和严格内含需要显式方向。每对只返回一次，明确指定的远端对、半径外违反全批规则的对象对同样会列出。禁入排除任何公共点，禁止共同开面允许边界接触。零净距下限允许相交。空材料没有距离，满足净距下限。含界包覆允许空内件，严格内含不允许空内件。
+
+示例中的孔中焊盘距孔壁 6 nm，超过 3 nm 的邻域半径，仍会触发 7 nm 的净距规则。铜区内焊盘到铜区的材料距离为零，量到真边界则有 2 nm 余量。报告内的见证按原号顺序任选一组达值点，公共点不能直接定位未被包覆部分。
 
 ## 按走线原方向读取铜区和孔壁
 
@@ -422,6 +437,65 @@ if (status == COSMOS_OK && r.covers && !r.contains_in_interior && r.intersects) 
 
 [计长示例](../../scripts/bridge/wire-visit-length.c)中，一条 24 nm 的线横穿带孔矩形，另有 20 nm 沿外边、8 nm 沿孔壁。总行程 52 nm，其中开内部 12 nm，边界 28 nm，孔内 8 nm，无界外部 4 nm。闭材料内的行程为 40 nm。
 
+### 按原轮廓找出每段连续行程
+
+在[闭合走线穿过两个铜区的示例](../../scripts/bridge/wire-runs.c)中，走线从左侧铜区内出发，经过右侧铜区后回到起点。左侧铜区的部分在经过表中分居首尾。按 `COSMOS_VISITS_MATERIAL` 提取可得两项，第一项把尾部的两行和首部的一行合在一起，长度为 16 nm。
+
+1. 对同一份报告指定轮廓、`scope` 和 `component`。先用 `cosmos_v1_wire_runs` 传入 `NULL, 0, &count` 取得项数。按项数检查容量并准备数组，再用相同条件填入全部记录。数组容量以记录为单位，容量不足返回 `COSMOS_RANGE`，数组和计数都保持原值。
+2. `POINT` 用 `point_visit` 和 `point_end` 回查孤立接点。`SPAN` 按全局经过号先读 `first`，再读非空的 `second`。两端是否入选分别看 `start_included` 和 `end_included`。闭合轮廓缺一个点仍为 `SPAN`。只有整条闭合轮廓都入选才返回 `CYCLE`。
+3. 需要从经过定位行程时，用 `cosmos_v1_wire_run_memberships` 同样分两步读取。结果按本轮廓的 `visit_count` 排列，偏移 i 对应 `first_visit + i`。起点、开部、终点分别给出上一步的项号，未选中为 `COSMOS_ABSENT`。没有入选行程时仍返回全部经过的记录。
+4. 量测某项时，给 `cosmos_v1_measure_wire_run` 传入相同条件、从零开始的项号和精度。跨缝的两段共同验收长度区间，孤点长度精确为零。长度句柄可以在报告释放后独立读取。
+
+三项调用都从报告重新提取目录，查数也接受取消。批量读取无需新槽，量测需要一个结果槽。若要逐项计长，单个非空行范围可直接用 `measure_wire_visits` 配合 `COSMOS_VISITS_ALL`。只有第一项可能跨缝且含两个正长范围，此时用 `measure_wire_run` 可以避免自行合并两份误差。
+
+## 量取穿过圆孔的实际截面
+
+[圆孔截面示例](../../scripts/bridge/line-section.c)从矩形铜区扣掉半径 3 nm 的圆孔。横轴 O=(0,0)、d=(1,0) 上的材料是 [−8,−3] 和 [3,8]，两个孔壁端点均保留。正交投影则覆盖 [−8,8]。
+
+将普通区域或代数区域、四个规范有理分量及其幅值传给 `cosmos_v1_section_on_line`。参数布局和 `cosmos_v1_project` 相同。返回独立的 `COSMOS_KIND_ALGEBRAIC_PROJECTION`，即使源材料为普通区域也用 `cosmos_v1_algebraic_projection_interval` 读取。释放原区域后仍可比较端点、量测和做同帧集合运算。
+
+截面按整条直线计算。沿材料边界时保留共线段，仅与外圆相切时保留单点。与材料分离时得到有效空参数集。对非区域句柄返回 `COSMOS_BAD_HANDLE`，失败时不写回输出。
+
+## 定位最窄铜段和内部间隙
+
+[最小宽度示例](../../scripts/bridge/projection-width.c)用 `cosmos_v1_projection_compare_minimum_width` 对同一圆孔的截面和正交投影分别判限。输入是一份普通或代数投影，限值为无符号整纳米数。判断测量线上的实际铜段时请使用 `cosmos_v1_section_on_line` 的结果。
+
+| 查询范围 | 候选与定位 |
+|---|---|
+| `COSMOS_WIDTH_OCCUPIED` | 只计正长占用。用 `first_index` 读取原区间，单点仍占原行号 |
+| `COSMOS_WIDTH_INTERNAL_GAP` | 只计有界开间隙。取行 `first_index` 的终点和下一行的起点，孤点分隔两侧间隙 |
+
+结果 `cosmos_projection_minimum` 的 `tie_count` 是达到最小值的总处数。为零时没有适用结果，四个字段全零。非零时 `first_index` 是最早的原下标，`order` 为 −1、0、1，分别表示小于、等于、大于限值。示例中两段宽度均为 5 nm，间隙为 6 nm。查占用并与 5 nm 比较得到两处相等，查间隙并与 7 nm 比较得到一处小于。调用不创建句柄，失败时输出保持原值。读取端点前保留原投影。
+
+## 读取代数投影的高次端点
+
+[圆盘截片示例](../../scripts/bridge/algebraic-projection.c)把半径为 4+√8 nm 的圆盘沿 y=1 nm 裁开，保留上部材料。取锚点 (0, 0)、方向 (1, 0)，横向投影的右端为 √(23+16√2)。用 `cosmos_v1_algebraic_projection_compare_integer` 分别与 6 和 7 比较，依次得到 1 和 −1。这个判断无需把根式转换成浮点数。
+
+1. 把 `COSMOS_KIND_ALGEBRAIC_REGION` 句柄交给 `cosmos_v1_project_algebraic`。输入帧的有理数描述与 `project` 相同。成功得到 `COSMOS_KIND_ALGEBRAIC_PROJECTION`，可以释放区域与输入字表。
+2. 用 `cosmos_v1_projection_info` 读帧和区间数。序号从零开始。对每行用 `cosmos_v1_algebraic_projection_interval` 读两个端点的根编号、节点数和单点标记。相邻两行之间是开净空。第一个起点与最后一个终点给出非空投影的外包。
+3. 按 `{投影句柄, 行号, 端号, 0}` 填写 `cosmos_projection_endpoint`。端号 0 是起点，1 是终点。参数与整数用上述整数接口比较，两个参数用 `cosmos_v1_algebraic_projection_compare` 比较。输出 −1、0、1 分别表示小于、等于、大于。比较不同帧的参数数值不能判定实际位置先后。
+4. 要读取表达式，对一个端号 e，按 `0 ≤ i < nodes[e]` 调用 `cosmos_v1_algebraic_projection_node`。子节点总在当前节点之前。节点类型为有理数、加、减、乘或非负实平方根，每个有理项由 `coefficient` 定位，用 `scalar_words` 读取常数。该端点的参数为 `roots[e][0]` 所指的值除以 `roots[e][1]` 所指的正值。节点编号只在本端点内有效。释放投影后，原帧和系数定位随之失效。
+
+普通投影用 `project` 创建、`projection_interval` 读取。两类投影均可换帧和计长。交并、净距与最短连接段要求两侧同类且同帧。混用普通和代数投影返回 `COSMOS_BAD_HANDLE`。
+
+## 投影完整的代数普通交和内缩结果
+
+[整份投影与逐项合并的对照](../../scripts/bridge/projection-parts.c)中，两块材料同时有面积重叠、共边和孤立接触。沿 x 轴投影整份普通交可得 [0, 5]、[10, 16] 和单点 30。若只投影面积分项，结果只有 [0, 5]。
+
+把代数区域普通交、线面代数普通交、真边界交或完整内缩报告传给 `cosmos_v1_project_algebraic`，即可得到全部维度的占用。投影只借用报告。随后仍可 `take_parts` 并单独投影任一有效分项。将各分项投到同一参数帧再做 `union`，结果与整份投影相同。真边界交与线面普通交的二维分项为零句柄，须跳过。已定义的空分项可以投影，仍产生需要释放的空投影。
+
+## 投影凸内缩的可行中心
+
+`cosmos_v1_convex_inset` 采用 `COSMOS_CONVEX_ORDINARY` 时，圆盘的全部可行中心可以是一个点或一条闭线段。把返回的句柄直接交给 `cosmos_v1_project_algebraic`。若已采用 `COSMOS_CONVEX_REGULAR`，只剩点或线段时得到空代数区域，投影也为空。
+
+[凸内缩示例](../../scripts/bridge/projection-parts.c)用半径 1 nm 的圆盘测量两个矩形。在 2 nm × 2 nm 的正方形内，沿 x 轴仅有一个可行位置 1。在 6 nm × 2 nm 的矩形内，沿 x 轴保留 [1,5]。释放原句柄后仍可读取投影。
+
+## 让普通走线和代数铜区共用投影
+
+[普通走线和圆焊盘的净距示例](../../scripts/bridge/projection-lift.c)中，沿 x 轴的走线投影为 [8,12]，焊盘投影为 [−5,5]。`cosmos_v1_projection_to_algebraic` 读取普通投影 `COSMOS_KIND_PROJECTION`，返回独立的 `COSMOS_KIND_ALGEBRAIC_PROJECTION`。帧和每个参数值保持不变，原句柄仍然有效，两个句柄分别释放。
+
+转换后，两侧都用代数投影。若锚点或方向不同，先确认在同一直线上并调用 `cosmos_v1_projection_reframe` 统一帧。用 `cosmos_v1_projection_compare_gap` 判定净距恰好为 3 nm，也可用 `cosmos_v1_projection_closest_span` 取得最短连接段 [5,8]。直接混用不同类型的投影会返回 `COSMOS_BAD_HANDLE`。
+
 ## 统一投影帧并合并占用
 
 两份投影在同一条直线上但使用不同锚点或刻度时，可用 `cosmos_v1_projection_reframe` 统一参数帧。传入投影句柄和目标帧的四个有理数，描述与字表的写法同 `project`。新句柄保留实际点集。方向反转会同时反转区间的排列和每对端点。若目标直线平移到了另一条平行线或与原直线斜交，即使输入为空也会返回 `COSMOS_BAD_ARGUMENT`。
@@ -438,7 +512,7 @@ if (status == COSMOS_OK && r.covers && !r.contains_in_interior && r.intersects) 
 
 ## 判断两个投影之间的净距
 
-选用同一锚点和完全相同的方向向量分别调用 `cosmos_v1_project`。只需判断净距时，调用 `cosmos_v1_projection_compare_gap`，传入两个投影句柄、整纳米限值和一个 `cosmos_projection_comparison` 输出地址。成功后按下表解释。
+选用同一锚点和完全相同的方向向量，确保两侧均为普通投影或均为代数投影。若只有一侧是普通投影，可先用 `cosmos_v1_projection_to_algebraic` 转换这一侧。只需判断净距时，调用 `cosmos_v1_projection_compare_gap`，传入两个投影句柄、整纳米限值和一个 `cosmos_projection_comparison` 输出地址。成功后按下表解释。
 
 | has_pair | order | 含义 |
 |---|---|---|

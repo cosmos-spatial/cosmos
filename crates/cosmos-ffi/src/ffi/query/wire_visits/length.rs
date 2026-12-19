@@ -9,7 +9,7 @@ const CONTROL: u64 = QUERY_CONTROL + size_of::<(
     [Scope; 5], [Range<usize>; 5], [Result<WireLength>; 4], [Result<Object>; 3], [usize; 12], Handle,
 )>() as u64;
 
-fn selection(mode: u32, component: u64) -> Result<Scope> {
+pub(super) fn selection(mode: u32, component: u64) -> Result<Scope> {
     if mode <= 4 && component != 0 { return Err(ARGUMENT); }
     Ok(match mode {
         0 => Scope::All,

@@ -1,5 +1,5 @@
 //! 已发布区域的一次精确排列与派生查询。
-mod batch;
+pub(super) mod batch;
 pub use batch::{RegionCoverage, evaluate_published_mixed_chain, published_region_coverage};
 pub use batch::{
     PublishedMixedChainTrace, RegionChainSide, RegionChainSource, RegionChainSpan, RegionChainWrite,
@@ -23,7 +23,7 @@ pub use connectivity::{PublishedRegionLocationReport, published_region_location_
 pub use connectivity::{PublishedRoundBoundaryReport, published_round_boundary_report};
 mod input;
 pub(super) mod ordinary;
-mod relation;
+pub(super) mod relation;
 mod wire;
 pub use wire::{clip_wire_algebraic, intersect_wire_algebraic_ordinary};
 

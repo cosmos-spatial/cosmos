@@ -30,7 +30,7 @@ $manual = Get-Content -LiteralPath "$root/include/cosmos/README.md" -Raw -Encodi
 $links = [regex]::Matches($manual, '\]\(\.\./\.\./scripts/bridge/([a-z0-9-]+\.c)\)')
 if ($links.Count -eq 0) { throw 'SDK 手册中没有可分发的 C11 示例' }
 $sources = $links | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique
-foreach ($name in @('query-test.h', 'round-trace-test.h') + $sources) {
+foreach ($name in @('query-test.h', 'round-trace-test.h', 'wire-length-test.h') + $sources) {
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot $name) -Destination $examples -Force
 }
 $manual = $manual.Replace('](../../scripts/bridge/', '](examples/')

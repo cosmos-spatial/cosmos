@@ -1,12 +1,15 @@
 //! C 查询入口共用现有上下文、只读借用及失败原子输出。
+mod algebraic_projection;
 mod component_locations;
 mod wire_visits;
 mod seed_selection;
 mod location;
 mod nearest;
 mod projection_pair;
+mod projection_width;
 mod relation;
 mod region_ops;
+mod scene;
 mod result;
 
 use super::{CONTROL, Opaque, disjoint, span};

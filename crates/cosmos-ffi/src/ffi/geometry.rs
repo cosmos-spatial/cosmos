@@ -69,7 +69,10 @@ fn boolean_control(left: &Object, right: &Object, op: MaterialBooleanOperation) 
     use MaterialBooleanOperation::{Difference, Intersection, Union};
     use Object::{AlgebraicRegion, Projection, Wire};
     match (left, right, op) {
-        (Projection(_), Projection(_), Union | Intersection) => CONTROL + size_of::<Handle>() as u64,
+        (Projection(_), Projection(_), Union | Intersection)
+        | (Object::AlgebraicProjection(_), Object::AlgebraicProjection(_), Union | Intersection) => {
+            CONTROL + size_of::<Handle>() as u64
+        }
         (Wire(_), AlgebraicRegion(_), Intersection | Difference)
         | (AlgebraicRegion(_), Wire(_), Intersection) => {
             CONTROL + size_of::<(Handle, [cosmos_api::Result<cosmos_api::ErosionCurves>; 3])>() as u64

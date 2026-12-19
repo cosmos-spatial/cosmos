@@ -10,6 +10,7 @@ pub(super) enum Source<'a> {
     Region(&'a PublishedRegion),
     Wire(&'a PublishedSupport),
     Projection(&'a crate::PublishedLineProjection),
+    AlgebraicProjection(&'a crate::PublishedAlgebraicProjection),
     Contacts(&'a crate::PublishedContactCurves),
     Algebraic(&'a crate::algebraic::PublishedAlgebraicRegion),
     Curves(&'a crate::algebraic::PublishedErosionCurves),
@@ -22,6 +23,8 @@ impl Source<'_> {
         match self {
             Self::Region(value) => value.borrowed_bytes(),
             Self::Wire(value) => value.borrowed_bytes(),
+            Self::AlgebraicProjection(value) => value.allocation_bytes()
+                .checked_add(core::mem::size_of_val(value) as u64).ok_or_else(capacity_error),
             Self::Projection(value) => value.allocation_bytes()
                 .checked_add(core::mem::size_of_val(value) as u64).ok_or_else(capacity_error),
             Self::Contacts(value) => value.borrowed_bytes(),
@@ -37,6 +40,7 @@ impl Source<'_> {
             Self::Region(value) => value.edge_count(),
             Self::Wire(value) => value.edge_count(),
             Self::Projection(value) => value.interval_count(),
+            Self::AlgebraicProjection(value) => value.interval_count(),
             Self::Contacts(value) => value.curve_count(),
             Self::Algebraic(value) => value.piece_count(),
             Self::Curves(value) => value.len(),
@@ -52,6 +56,7 @@ impl Source<'_> {
             (Self::Region(a), Self::Region(b)) => core::ptr::eq(a, b),
             (Self::Wire(a), Self::Wire(b)) => core::ptr::eq(a, b),
             (Self::Projection(a), Self::Projection(b)) => core::ptr::eq(a, b),
+            (Self::AlgebraicProjection(a), Self::AlgebraicProjection(b)) => core::ptr::eq(a, b),
             (Self::Contacts(a), Self::Contacts(b)) => core::ptr::eq(a, b),
             (Self::Algebraic(a), Self::Algebraic(b)) => core::ptr::eq(a, b),
             (Self::Curves(a), Self::Curves(b)) => core::ptr::eq(a, b),

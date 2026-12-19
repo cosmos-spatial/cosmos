@@ -45,10 +45,11 @@ int main(void) {
 | 多输入区域运算与变换 | `boolean_many`、`region_chain`、`mixed_region_chain`、`transform` |
 | 按覆盖层数选面与边界来源 | `region_coverage`、`trace_region_coverage`、`coverage_span`、`coverage_source`、`take_coverage_region` |
 | 有序链成品边与两侧赋值 | `trace_mixed_region_chain`、`mixed_chain_span`、`mixed_chain_source`、`take_mixed_region` |
-| 精确投影、投影间距与有证面积、长度 | `project`、`projection_reframe`、`projection_compare_gap`、`projection_closest_span`、`measure` |
+| 精确投影、投影间距与有证面积、长度 | `project`、`project_algebraic`、`projection_reframe`、`projection_compare_gap`、`projection_closest_span`、`measure` |
 | 有向线面经过、原始来源和端点命中 | `trace_wire_visits`、`wire_visit_summary`、`wire_visit_range`、`wire_visit`、`wire_visit_hit`、`location_piece` |
 | [轮廓开闭和有向接点](../../scripts/bridge/wire-junction.c) | `wire_visit_contour_count`、`wire_visit_contour`、`wire_visit_junction` |
 | 按经过范围与材料归属累计长度 | `measure_wire_visits`、`measure_words` |
+| [原轮廓连续行程、反查和单项长度](../../scripts/bridge/wire-runs.c) | `wire_runs`、`wire_run_memberships`、`measure_wire_run` |
 | 精确游走与分量 | `walk_info`、`walk_edges`、`component_info`、`component_members` |
 | 线网、组面与分割 | `network`、`face`、`polygonize`、`split`、`part` |
 | 圆盘、异宽线弧材料与圆端直段批量 | `round_union`、`disk_union`、`disk_contacts`、`compare_round`、`round_clearances`、`round_boundary_gaps` |
@@ -72,6 +73,10 @@ int main(void) {
 
 Bridge 以申请容量和控制对象计量，使用 Windows 上 Rust `System` 的成对申请与释放。16 GiB 工作集计入同一上下文仍活的 Bridge 目录、载荷以及本次输入、转换、内核暂存和结果。同一物理载荷被多个句柄共享时计一次，最后一个持有者释放后归还额度。输入 C 数组计入实际借用范围。支持的运行环境为通常的 Windows x64 进程线程栈。
 
+## 静态场景
+
+用 [cosmos_scene.h](../../include/cosmos/cosmos_scene.h) 声明的 `cosmos_v1_query_scene` 提交带业务标识的普通和代数材料，按原号指定规则。对象表与规则表各至多 `COSMOS_MAX_POINTS` 项，两个只读区间和独占输出须互斥。相同几何句柄可以有不同业务标识。结果占一个场景槽。读取关联、规则及九格无需新槽，提取一组已记录的最近点对另占一个距离槽。读目录不受预取消影响，创建与提取观察取消。参见[五件材料的独立 C11 示例](../../scripts/bridge/scene.c)。
+
 ## 异宽圆端材料
 
 `cosmos_v1_round_union` 接收一批点、非零直段、有向圆弧和整圆周。每个正直径图元贡献其支撑的闭圆盘邻域，整批只生成一次材料并集。空批与零径项的检查、行字段和整圆内孔见 [SDK 输入表](../../include/cosmos/README.md#整批构造异宽圆端材料)。返回自持的代数区域，不附带来源目录。参见 [C11 的造面、解析读回和区域裁剪](../../scripts/bridge/round-union.c)。
@@ -94,12 +99,22 @@ Bridge 以申请容量和控制对象计量，使用 Windows 上 Rust `System` �
 | 普通区域、线集 | 可以 | 区域给面积和边界长，线集给支撑长 |
 | 两普通区域、线线及线与普通区域的普通交报告 | 各维投影取并 | 先拆出所需分项 |
 | 上述普通区域交和线交拆出的有效分项 | 可以，含孤点表 | 区域或曲段可测，孤点表不可测 |
-| 代数区域、含代数区域的交报告、真边界交与内缩报告及其分项 | 不支持 | 代数区域和代数余曲可测，整体报告和孤点表不可测 |
+| 代数区域，含已拆出的代数区域分项 | `project_algebraic` | 面积及边界长 |
+| 含代数区域的交报告、真边界交与内缩报告、代数余曲及孤点表 | [`project_algebraic`](../../scripts/bridge/projection-parts.c) | 代数余曲可测，整体报告和孤点表不可测 |
+| 凸内缩给出的独立代数点或闭线段 | [`project_algebraic`](../../include/cosmos/README.md#投影凸内缩的可行中心) | 不支持直接测量，可测投影的占用总长 |
 | 已签发的直线投影 | 不支持再次投影 | 只给实际占用总长 |
 
-`cosmos_v1_projection_info` 给出实际帧和区间数。按从零开始的序号用 `cosmos_v1_projection_interval` 读取递增的闭参数区间，相接或重叠者已合并。独立单点有 `is_point` 标记。帧和端点标量借自投影句柄。两个对象的投影相交不能据此认定原对象接触。
+`cosmos_v1_projection_info` 给出实际帧和区间数。普通投影按从零开始的序号用 `cosmos_v1_projection_interval` 读取递增的闭参数区间，相接或重叠者已合并。独立单点有 `is_point` 标记。帧和端点标量借自投影句柄。两个对象的投影相交不能据此认定原对象接触。
 
-[统一投影帧并合并占用](../../include/cosmos/README.md#统一投影帧并合并占用)使用 `cosmos_v1_projection_reframe` 显式改变同一直线的参数化。两份同帧投影可直接参与 `union` 和 `intersection`。只有端点相接也保留为交集单点，不支持差和异或。见 [C11 示例](../../scripts/bridge/projection-sets.c)。
+[代数投影](../../include/cosmos/README.md#读取代数投影的高次端点)由 `cosmos_v1_project_algebraic` 生成。用 `algebraic_projection_interval` 与 `algebraic_projection_node` 查阅高次端点，用 `algebraic_projection_compare` 或 `algebraic_projection_compare_integer` 精确判序。[C11 示例](../../scripts/bridge/algebraic-projection.c)覆盖原材料释放、反向换帧与端点读取。
+
+[实际直线截面](../../include/cosmos/README.md#量取穿过圆孔的实际截面)使用 `cosmos_v1_section_on_line`。普通和代数区域都交付精确的代数参数集。直线穿过孔时仍可读到孔内的空隙，孤立相切保留单点。见 [C11 示例](../../scripts/bridge/line-section.c)。
+
+[最小宽度判限](../../include/cosmos/README.md#定位最窄铜段和内部间隙)使用 `cosmos_v1_projection_compare_minimum_width` 读取普通或代数投影。输出为独立的内联记录，不占用新句柄。
+
+[让普通走线和代数铜区共用投影](../../include/cosmos/README.md#让普通走线和代数铜区共用投影)使用 `cosmos_v1_projection_to_algebraic` 无损转换普通投影。新句柄独立持有代数投影，原句柄仍可读取。见 [C11 示例](../../scripts/bridge/projection-lift.c)。
+
+[统一投影帧并合并占用](../../include/cosmos/README.md#统一投影帧并合并占用)使用 `cosmos_v1_projection_reframe` 显式改变同一直线的参数化。两份同类同帧投影可直接参与 `union` 和 `intersection`。只有端点相接也保留为交集单点，不支持差和异或。见 [C11 示例](../../scripts/bridge/projection-sets.c)。
 
 [投影净距与最近段](../../include/cosmos/README.md#判断两个投影之间的净距)要求两个投影的锚和方向逐分量相等。即使直线相同，方向只差一个比例也须先统一帧。比较可在槽已满时调用。最近段另占一个槽，可在输入释放后独立读取。相交时取最小公共参数，分离而并列时取较小端参数最小的一段。交换输入不改变选择，反转参数方向可能改变并列选择。完整用法见 [C11 实例](../../scripts/bridge/projection-gap.c)。
 
@@ -138,6 +153,8 @@ cosmos_status status = cosmos_v1_distance_between(ctx, left, right, &pair);
 
 [线面经过报告](../../include/cosmos/README.md#按走线原方向读取铜区和孔壁)按实际来源顺序保留开段和两端归属。报告独占同次核验后移入的曲段及目录，输入可立即释放。表 21 的标量按完整经过号和字段重借，进入相反方向时端点次序相反。只读和释放不占新槽，预取消仍可读。见 [C11 往返和孔壁示例](../../scripts/bridge/wire-visits.c)。
 
+[连续行程](../../include/cosmos/README.md#按原轮廓找出每段连续行程)按报告、轮廓及材料条件计算。`wire_runs` 与 `wire_run_memberships` 都在本次调用中生成临时目录，批量取值和查数量均观察取消，无需空槽。`measure_wire_run` 需要一个结果槽，按单项整体控制长度区间宽度。
+
 普通和代数区域都可用 `locate_batch` 直接取三态，不占结果槽。需要区分无界外部和孔时，用 [`locate_components`](../../scripts/bridge/component-locations.c) 建立独立报告。报告按原序保留点位、边界命中片号及逐片分量目录，释放输入后仍可读取。编号只在本报告内有效，报告不包含几何。重复点逐项保留。取消后仍可读取、释放已发布报告。
 
 [`select_region_at_points`](../../scripts/bridge/seed-selection.c) 在原区域上直接按点选取开分量闭包、闭材料或孔，亦可保留原材料并填入指定孔。仅取闭材料允许边界点。指定填孔的空批保持原材料，全填模式不接收点。交付独立代数区域。定位报告不能代替原区域。
@@ -161,4 +178,4 @@ cosmos_status status = cosmos_v1_distance_between(ctx, path, wall, &pair);
 
 ## 构建和分发
 
-在项目根目录运行 `scripts/bridge/verify.ps1` 可生成 Debug 与 Release 产物，运行独立 C11 消费者并校验导出表。当前头文件与 DLL 配套提供 155 个 v1 符号。分发时配套复制完整的 [include 目录](../../include/cosmos)、导入库及 DLL。应用从 `cosmos.h` 引入公开声明。产物与原始命令日志保存在 `out/bridge/verify`。
+在项目根目录运行 `scripts/bridge/verify.ps1` 可生成 Debug 与 Release 产物，运行独立 C11 消费者并校验导出表。当前头文件与 DLL 配套提供 165 个 v1 符号。分发时配套复制完整的 [include 目录](../../include/cosmos)、导入库及 DLL。应用从 `cosmos.h` 引入公开声明。产物与原始命令日志保存在 `out/bridge/verify`。

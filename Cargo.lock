@@ -4,7 +4,7 @@ version = 4
 
 [[package]]
 name = "cosmos-api"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "cosmos-foundation",
  "cosmos-intersection",
@@ -20,7 +20,7 @@ dependencies = [
 
 [[package]]
 name = "cosmos-diagnostics"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "cosmos-foundation",
  "cosmos-runtime",
@@ -28,18 +28,18 @@ dependencies = [
 
 [[package]]
 name = "cosmos-ffi"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "cosmos-api",
 ]
 
 [[package]]
 name = "cosmos-foundation"
-version = "0.2.0"
+version = "0.3.0"
 
 [[package]]
 name = "cosmos-graph-checker"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "cosmos-foundation",
  "cosmos-graph-schema",
@@ -50,7 +50,7 @@ dependencies = [
 
 [[package]]
 name = "cosmos-graph-ops"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "cosmos-diagnostics",
  "cosmos-foundation",
@@ -64,7 +64,7 @@ dependencies = [
 
 [[package]]
 name = "cosmos-graph-producer"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "cosmos-foundation",
  "cosmos-graph-schema",
@@ -75,7 +75,7 @@ dependencies = [
 
 [[package]]
 name = "cosmos-graph-schema"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "cosmos-foundation",
  "cosmos-index",
@@ -85,7 +85,7 @@ dependencies = [
 
 [[package]]
 name = "cosmos-index"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "cosmos-foundation",
  "cosmos-memory",
@@ -94,7 +94,7 @@ dependencies = [
 
 [[package]]
 name = "cosmos-intersection"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "cosmos-foundation",
  "cosmos-memory",
@@ -104,7 +104,7 @@ dependencies = [
 
 [[package]]
 name = "cosmos-manufacturing"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "cosmos-foundation",
  "cosmos-memory",
@@ -113,14 +113,14 @@ dependencies = [
 
 [[package]]
 name = "cosmos-memory"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "cosmos-foundation",
 ]
 
 [[package]]
 name = "cosmos-numeric"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "cosmos-diagnostics",
  "cosmos-foundation",
@@ -130,7 +130,7 @@ dependencies = [
 
 [[package]]
 name = "cosmos-pointset"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "cosmos-foundation",
  "cosmos-index",
@@ -139,7 +139,7 @@ dependencies = [
 
 [[package]]
 name = "cosmos-pointset-checker"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "cosmos-diagnostics",
  "cosmos-foundation",
@@ -150,7 +150,7 @@ dependencies = [
 
 [[package]]
 name = "cosmos-polynomial"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "cosmos-foundation",
  "cosmos-numeric",
@@ -158,7 +158,7 @@ dependencies = [
 
 [[package]]
 name = "cosmos-region-boundary"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "cosmos-foundation",
  "cosmos-intersection",
@@ -171,7 +171,7 @@ dependencies = [
 
 [[package]]
 name = "cosmos-region-boundary-checker"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "cosmos-foundation",
  "cosmos-intersection",
@@ -187,7 +187,7 @@ dependencies = [
 
 [[package]]
 name = "cosmos-runtime"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "cosmos-foundation",
  "cosmos-memory",
@@ -195,7 +195,7 @@ dependencies = [
 
 [[package]]
 name = "cosmos-support-checker"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "cosmos-foundation",
  "cosmos-intersection",
@@ -206,7 +206,7 @@ dependencies = [
 
 [[package]]
 name = "cosmos-triangulation"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "cosmos-foundation",
  "cosmos-intersection",
@@ -216,7 +216,7 @@ dependencies = [
 
 [[package]]
 name = "cosmos-triangulation-checker"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "cosmos-foundation",
  "cosmos-intersection",

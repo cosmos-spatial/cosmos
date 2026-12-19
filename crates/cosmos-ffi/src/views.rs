@@ -72,6 +72,22 @@ pub(crate) struct DistanceNode {
     pub coefficient: Scalar,
 }
 
+impl DistanceNode {
+    /// 只统一节点的 ABI 编码。局部编号解释与有理定位由对应持有者提供。
+    pub(crate) fn from_expression(value: AlgebraicMetricExpression<'_>, rational: Scalar) -> Self {
+        let absent = u32::MAX;
+        let (kind, left, right) = match value {
+            AlgebraicMetricExpression::Rational(_) => (0, absent, absent),
+            AlgebraicMetricExpression::Add(a, b) => (1, a, b),
+            AlgebraicMetricExpression::Subtract(a, b) => (2, a, b),
+            AlgebraicMetricExpression::Multiply(a, b) => (3, a, b),
+            AlgebraicMetricExpression::Sqrt(a) => (4, a, absent),
+        };
+        let coefficient = if kind == 0 { rational } else { Scalar::default() };
+        Self { kind, left, right, reserved: 0, coefficient }
+    }
+}
+
 pub(crate) fn shape(object: &Object) -> Result<Shape> {
     let (kind, dimension, walks, components) = match object {
         Object::Point(_) => (1, 0, 0, 0),
@@ -143,6 +159,8 @@ pub(crate) fn shape(object: &Object) -> Result<Shape> {
         }),
         Object::RoundIntersectionTrace(v) => return round_contact::shape(v),
         Object::Projection(_) => return Ok(report_shape(17)),
+        Object::AlgebraicProjection(_) => return Ok(report_shape(38)),
+        Object::Scene(_) => return Ok(report_shape(39)),
         Object::RegionMeasure(_) | Object::WireLength(_) => return Ok(report_shape(18)),
         Object::Network(v) => return Ok(Shape {
             kind: 19, dimension: if v.edge_count() == 0 { -1 } else { 1 },

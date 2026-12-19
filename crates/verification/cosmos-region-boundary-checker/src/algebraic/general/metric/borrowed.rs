@@ -21,6 +21,21 @@ pub fn bytes(inputs: [AlgebraicDistanceSource<'_>; 2]) -> Result<u64> {
     spans.union_size()
 }
 
+/// 一份已发布几何和最多八段有理幅值可能重叠。整值帧的临时字由固定控制覆盖。
+pub(super) fn projection_bytes(
+    source: AlgebraicDistanceSource<'_>, frame: Option<[cosmos_intersection::RationalInputLimbs<'_>; 4]>,
+) -> Result<u64> {
+    let mut spans = Spans::default();
+    spans.add(source)?;
+    if let Some(values) = frame {
+        for r in values {
+            spans.slice(r.numerator)?;
+            spans.slice(r.denominator)?;
+        }
+    }
+    spans.union_size()
+}
+
 impl Spans {
     fn add(&mut self, source: AlgebraicDistanceSource<'_>) -> Result<()> {
         use AlgebraicDistanceSource::*;

@@ -7,7 +7,6 @@ mod freeze;
 pub(super) use freeze::prepare;
 
 pub(super) const ROOTS: usize = 10;
-const HEADER: usize = 1 + ROOTS;
 const STRIDE: usize = 3;
 
 /// 单个可读取的精确表达式节点。两子索引均指向当前标量所在结果内的前序节点。
@@ -21,18 +20,19 @@ pub enum AlgebraicMetricExpression<'a> {
 }
 
 
-pub(super) struct Layout<'a> {
-    pub(super) ids: &'a [u32; ROOTS],
+pub(super) struct Layout<'a, const N: usize = ROOTS> {
+    pub(super) ids: &'a [u32; N],
     nodes: &'a [u32],
     words: &'a [u32],
 }
 
-impl<'a> Layout<'a> {
+impl<'a, const N: usize> Layout<'a, N> {
     pub(super) fn read(words: &'a [u32]) -> Result<Self> {
         let (&count, words) = words.split_first().ok_or_else(rejected)?;
-        let (ids, words) = words.split_first_chunk::<ROOTS>().ok_or_else(rejected)?;
+        let (ids, words) = words.split_first_chunk::<N>().ok_or_else(rejected)?;
         let count = (count as usize).checked_mul(STRIDE).ok_or_else(capacity_error)?;
         let (nodes, words) = words.split_at_checked(count).ok_or_else(rejected)?;
+        require(ids.iter().all(|&id| (id as usize) < count / STRIDE))?;
         Ok(Self { ids, nodes, words })
     }
 
@@ -64,6 +64,7 @@ impl<'a> Layout<'a> {
 
     pub(super) fn import(&self, w: &mut Arena<'_, '_>, [n, d]: [Id; 2]) -> Result<Scalar> {
         let count = (n.max(d) as usize).checked_add(1).ok_or_else(capacity_error)?;
+        require(count <= self.nodes.len() / STRIDE)?;
         let mut map = super::super::buffer::filled(w.ledger, count, None, w.cancel)?;
         let map = map.as_mut_slice();
         map[n as usize] = Some(0);

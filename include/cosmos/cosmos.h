@@ -118,6 +118,8 @@ typedef struct cosmos_exact_contour {
 
 #include "cosmos_views.h"
 #include "cosmos_query.h"
+#include "cosmos_scene.h"
+#include "cosmos_algebraic_projection.h"
 #include "cosmos_advanced.h"
 
 typedef struct cosmos_grid {
@@ -268,7 +270,7 @@ COSMOS_API cosmos_status cosmos_v1_from_curves(
  * 线集与区域相交（两序）或从左侧线集扣除区域，返回一维正则支撑。
  * 普通区域对应 COSMOS_KIND_WIRE，代数区域对应 COSMOS_KIND_EROSION_CURVES。
  * 交保留边界共段，差保留切口端点，孤立切点不产生曲段，也不从差中挖去。
- * 同帧闭投影只支持 union、intersection，返回独立投影。相接时并集合并，交集保留单点。
+ * 同类同帧闭投影只支持 union、intersection，返回同类独立投影。相接时并集合并，交集保留单点。
  * 帧不符即使为空也返回 COSMOS_BAD_ARGUMENT。投影的差和异或返回 COSMOS_BAD_HANDLE。
  */
 COSMOS_API cosmos_status cosmos_v1_union(
@@ -304,7 +306,8 @@ COSMOS_API cosmos_status cosmos_v1_as_region(
  * 线集可与线集、普通或代数区域求普通交，保留共同曲段及曲段以外的孤点。
  * 线集与代数区域的普通交及 intersect_boundaries 均返回 COSMOS_KIND_ALGEBRAIC_WIRE_INTERSECTION，
  * take_parts 依次交付 0、COSMOS_KIND_EROSION_CURVES 和 COSMOS_KIND_EROSION_POINTS。
- * 仅线线、线与普通区域、两普通区域的普通交报告可直接 project。
+ * 线线、线与普通区域、两普通区域的普通交报告使用 project。
+ * 代数普通交、真边界交与完整内缩报告使用 project_algebraic。
  * 各种交报告与完整内缩报告均可作 distance_between 的 SET 操作数。
  * measure 求面积或长度前须先取相应分项。
  * take_parts 按二维、一维、零维一次转移所有权。

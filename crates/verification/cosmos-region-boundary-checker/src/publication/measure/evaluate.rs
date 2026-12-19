@@ -31,11 +31,11 @@ impl Certificate<'_, '_> {
 /// @post 每个实际边、互补弧对或入选经过各计一次。代数分母未分离时返回 None。
 /// 有向经过按请求行逐一读取，另付每行二分查找的代价。
 /// @complexity E 条边，C 个整圆游走，O(E) 次固定精度几何项，至多 E−2C 次
-/// 普通弧反正切，作用在实际幅值与本轮工作位数上。暂存不随 E 分配。
+/// 普通弧反正切，作用在实际幅值与本轮工作位数上。代数投影另按每端点可达节点数线性求值。
 /// @thread_safety 冻结输入独立只读，本调用独占账目与数值暂存。
 pub(super) fn evaluate<'s, 'l>(
     source: Source<'s>, requested: u32, ctx: &DyadicContext<'l, '_>,
-    consolidate_circles: bool, cancel: CancellationToken<'_>,
+    ledger: &'l cosmos_runtime::ResourceLedger, consolidate_circles: bool, cancel: CancellationToken<'_>,
 ) -> Result<Option<Certificate<'s, 'l>>> {
     let mut angles = Angles::new();
     let mut length = ctx.zero();
@@ -43,6 +43,13 @@ pub(super) fn evaluate<'s, 'l>(
     let area = match source {
         Source::Algebraic(_) | Source::Curves(_) | Source::Visits(_) | Source::Run(_) => {
             return super::algebraic::evaluate(source, requested, ctx, cancel);
+        }
+        Source::AlgebraicProjection(image) => {
+            let Some(total) = super::algebraic_projection::length(image,ctx,ledger,cancel)? else {
+                return Ok(None);
+            };
+            length = total;
+            None
         }
         Source::Projection(image) => {
             length = super::projection::length(image, ctx, cancel)?;

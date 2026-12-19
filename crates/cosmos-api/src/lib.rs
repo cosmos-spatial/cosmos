@@ -51,6 +51,9 @@ pub use cosmos_numeric::{IntegerSign, QuadraticBranch};
 pub use region_similarity::{RegionSimilarity, RegionSimilarityCost, SimilarityOrientation, SimilarityRational};
 pub use region_measure::{MeasureCost, MeasureInterval, MeasureUnit, RegionMeasure, WireLength};
 pub use line_projection::{LineProjection, LineProjectionCost, LineProjectionFrame, LineProjectionFrameView, ProjectedInterval, ProjectionGap, ProjectionRational};
+pub use line_projection::{ProjectionMinimum, ProjectionWidthKind};
+pub use line_projection::{AlgebraicProjection, AlgebraicProjectedInterval, AlgebraicProjectedScalar,
+    AlgebraicProjectionFrameView, AlgebraicProjectionGap};
 pub use cosmos_pointset::{
     Point, PointSet, PointSetIndex, RawPoint32, RawPoint64,
     create_point_set_i32, create_point_set_i32_with_cancellation, create_point_set_i64,
@@ -160,6 +163,9 @@ pub use region_batch::{
     intersect_regions, intersect_regions_with_cancel, symmetric_difference_regions, symmetric_difference_regions_with_cancel,
     unite_regions, unite_regions_with_cancel,
 };
+pub use relations::scene::{
+    SceneObject, ScenePair, SceneReport, SceneRequirement, SceneRule, query_scene, query_scene_with_cancel,
+};
 pub use region_relation::{
     WireRegionPartition, WireRegionSpan, WireBoundaryMatch,
     DiskBoundaryHit, RegionDiskTrace,
@@ -174,7 +180,7 @@ pub use region_relation::{
     DiskPlacement, RegionDiskPlacements, RegionComponentLocation, RegionComponentLocations, WireComponentPartition, WireComponentSpan,
     WireSourcePartition, WireSourceSpan, WireSourceOrder, WireSourceVisit, WireVisitBoundary,
     WireSourceJunction, WireSourceTransition, WireSourceRuns, WireSourceRun,
-    WireVisitReport, trace_wire_visits, trace_wire_visits_with_cancel,
+    WireVisitReport, WireVisitRuns, trace_wire_visits, trace_wire_visits_with_cancel,
     RegionSeedSelection, select_region_at_points, select_region_at_points_with_cancel,
     RegionConnectivity, RegionPieceComponents, RegionSelection, region_connectivity, region_connectivity_with_cancel,
     RegionLocationReport, locate_region_components, locate_region_components_with_cancel,

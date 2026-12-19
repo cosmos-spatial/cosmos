@@ -269,6 +269,39 @@ flush_pad().unwrap();
 
 `covers()` 表示左侧覆盖右侧，`covered_by()` 反向判断。允许贴边，任何集合都覆盖空集。`contains_in_interior()` 要求右侧非空且全部落在左侧开内部。`same_set()` 包含两空相等。`overlaps()` 要求有共同开面且互不覆盖。用 `intersection_dimension()`、`intersects()`、`touches()` 读取普通交最高维、是否相交和是否仅接触。所有读取共用一次查询的内联结果。可取消版本为 `relate_regions_with_cancel`。
 
+### 静态场景的邻居和冲突
+
+把一件焊盘、走线或成品铜区作为一个 `SceneObject`。材料为 `Region` 或 `AlgebraicRegion`，应用指定同批唯一的 `id`。规则引用从零开始的对象位置。下例中，焊盘贴近铜区左边，包覆余量恰好 2 nm。它与另一个焊盘间隔 6 nm，虽在 3 nm 邻域之外，仍违反整批 7 nm 的净距下限。
+
+```rust
+use cosmos_api::{Region, SceneObject, SceneRule, SceneRequirement::*, query_scene};
+let copper = Region::rectangle([0,0],[10,12])?;
+let pad = Region::rectangle([2,3],[8,9])?;
+let next = Region::rectangle([14,3],[18,9])?;
+let items = [
+    SceneObject { id: 51, material: (&copper).into() },
+    SceneObject { id: 23, material: (&pad).into() },
+    SceneObject { id: 90, material: (&next).into() },
+];
+let rules = [
+    SceneRule { pair: None, requirement: Clearance(7) },
+    SceneRule { pair: Some([0,1]), requirement: Covers(2) },
+];
+let scene = query_scene(&items, &rules, 3)?;
+let row = scene.pair(2).unwrap();
+assert_eq!(row.ids, [23,90]);
+assert!(!row.is_neighbor());
+assert_eq!(row.conflicts, [0]);
+assert_eq!(scene.incident(1).unwrap(), [0,2]);
+let margin = scene.nearest_boundaries(0)?.unwrap();
+assert_eq!(margin.distance_nm().compare_integer_nm(2)?, core::cmp::Ordering::Equal);
+# Ok::<(), cosmos_api::Error>(())
+```
+
+`incident(i)` 给出对象 i 的全部关联行号，按 `is_neighbor()` 可筛选邻居。`pair(k)` 读两侧原号、标识、九格、距离次序和全部冲突，通过 `rule(j)` 查回原规则及方向。全批规则先列，指定规则后列，组内按原号。统一净距下限也适用于相互覆盖的两件材料，应用可改用指定规则。净距下限为零时相切合格。禁止任何接触用 `Disjoint`，允许接触但禁止共同开面用 `NoCommonInterior`。有向的 `Covers(nm)` 允许空右件，`ContainsInInterior` 要求右件非空且不贴边。
+
+`nearest(k)` 取一组材料最近点。正包覆余量另可用 `nearest_boundaries(k)` 读取真边界间距，孔壁与岛边都参与。没有对应量测时返回 `None`。见证独立持有，接触时两点相同。并列任选一组。要读完整接触曲段或分维交，保留原始对象并按行内原号取普通交。业务标识不会自动恢复造面前已经丢弃的历史。可取消入口为 `query_scene_with_cancel`。
+
 ### 批量闭圆盘关系
 
 已知一批孔或圆形焊盘的圆心和直径时，`disk_contacts` 一次查全部相交对。保留从零开始的原输入序号，每对较小序号在前。类别区分外切、圆周穿越、两种方向的内切及严格内含和重合。外切的普通交是点，其他命中的普通交均有面积。
@@ -1443,7 +1476,7 @@ assert_eq!(trace.wire().source(1).unwrap().contour, 1);
 
 `WireSourcePartition::source_order()` 把已经分段的线网按展平来源号逐一展开。可取消版本为 `source_order_with_cancel`。用 `source_range(id)` 取得原片段的经过范围，以 `get(i)` 读取 `WireSourceVisit`。同一次重走可与其他经过共享规范行，`row` 用于回查 `partition().get(row)`。发生反向重走时，访问次序、曲段方向和两端归属随行进方向改变，`boundary.material_on_left` 表示沿此次经过前进时材料在左侧。
 
-若要释放原始线集和材料后再读经过，使用 `trace_wire_visits(&wire, &region)`。可取消版为 `trace_wire_visits_with_cancel`。返回的 `WireVisitReport` 用 `source_range(id)`、`get(i)` 读取实际经过，`len()` 含重走次数，`row_count()` 只计规范分段。用 `piece(p)` 查同一报告内的材料片归属，边界端点的命中列随报告借用。空线仍可查询材料片和分量。若要按原轮廓查询连续行程，保留 `WireSourceOrder` 及其借用的输入。
+若要释放原始线集和材料后再读经过，使用 `trace_wire_visits(&wire, &region)`。可取消版为 `trace_wire_visits_with_cancel`。返回的 `WireVisitReport` 用 `source_range(id)`、`get(i)` 读取实际经过，`len()` 含重走次数，`row_count()` 只计规范分段。用 `piece(p)` 查同一报告内的材料片归属，边界端点的命中列随报告借用。空线仍可查询材料片和分量。用 `report.runs(contour, scope)` 提取一条轮廓上符合条件的所有连续行程。
 
 ```rust
 use cosmos_api::{ContourClosure::Open, DirectedContour, DirectedFragment::Segment,
@@ -1524,7 +1557,9 @@ assert!(read(length.lower_numerator) <= expected && expected <= read(length.uppe
 
 ### 提取一条轮廓上的连续材料区间
 
-`order.runs(contour, scope)` 按原轮廓的行进顺序返回所有极大连续部分。`WireLocationScope` 和计长用的 `WireLengthScope` 是同一个枚举。此处接点与开部分别判断，判定孤立接触时也会用到接点的归属。
+`WireSourceOrder::runs` 和 `WireVisitReport::runs` 均按原轮廓的行进顺序返回所有极大连续部分。`WireLocationScope` 和计长用的 `WireLengthScope` 是同一个枚举。此处接点与开部分别判断，判定孤立接触时也会用到接点的归属。
+
+自持报告的 `runs(contour, scope)` 返回 `WireVisitRuns`。`report()` 借回原报告，`rows()` 给出本轮廓在报告中的全局经过范围。目录只借用报告，原始线集和区域在建目录之前即可释放。
 
 ```rust
 use cosmos_api::{ContourClosure::Open, DirectedContour, DirectedFragment::Segment,
@@ -1547,19 +1582,20 @@ assert_eq!(outside.len(), 2);
 
 ### 从一次经过反查连续部分并量取长度
 
-`WireSourceRuns::membership(row)` 返回一次经过的起点、开部和终点各自所属的连续部分号，字段为 `start`、`span`、`end`。未入选的位置没有编号。传入其他轮廓的行号时，整个查询返回 `None`。用 `measure_length(index, width_bits)` 按结果号计长，跨缝的两个行范围共用一次宽度验收。
+`WireSourceRuns` 和 `WireVisitRuns` 的 `membership(row)` 均返回一次经过的起点、开部和终点各自所属的连续部分号，字段为 `start`、`span`、`end`。未入选的位置没有编号。传入其他轮廓的行号时，整个查询返回 `None`。用 `measure_length(index, width_bits)` 按结果号计长，跨缝的两个行范围共用一次宽度验收。
 
 ```rust
 use cosmos_api::{ContourClosure::Open, DirectedContour, DirectedFragment::Segment,
-    Region, WireLocationScope::Material, WireSet, region_connectivity};
+    Region, WireLocationScope::Material, WireSet, trace_wire_visits};
 
-let edges = [Segment { start: [-2,2], end: [2,-2] }];
-let wire = WireSet::from_directed_contours(&[DirectedContour { fragments: &edges, closure: Open }])?;
-let board = Region::rectangle([0,0], [5,5])?;
-let c = region_connectivity(&board)?;
-let trace = c.trace_wire(&wire)?;
-let order = trace.source_order()?;
-let copper = order.runs(0, Material)?;
+let report = {
+    let edges = [Segment { start: [-2,2], end: [2,-2] }];
+    let wire = WireSet::from_directed_contours(&[DirectedContour { fragments: &edges, closure: Open }])?;
+    let board = Region::rectangle([0,0], [5,5])?;
+    trace_wire_visits(&wire, &board)?
+};
+let copper = report.runs(0, Material)?;
+assert_eq!(copper.rows(), 0..2);
 let incoming = copper.membership(0).unwrap();
 assert_eq!(incoming.span, None);
 let point = incoming.end.unwrap();
@@ -1592,6 +1628,279 @@ assert_eq!(frame.direction[1].numerator_limbs(), &[1]);
 ```
 
 每条记录是实际投影的非空闭区间。区间按直线参数 `t` 递增，重叠或相接的区间已经归并。线集的垂向闭段可能成为独立单点，此时 `is_point` 为真。端点提供准确的有理中心和可选根项，帧按 `Q=O+t·d` 恢复世界坐标，沿线有向距离为 `t√(d·d)`。带取消或资源账目的调用分别使用 `project_onto_line_with_cancel` 和 `project_onto_line_with_cost`。
+
+### 闭材料的实际直线截面
+
+`section_on_line` 返回使 O+t d 落在闭材料上的全部参数 t。下面的铜区中间有一个矩形孔。沿横轴投影只看到一段连续占用，沿同一条直线取截面则能读到左右两段材料和孔内的净空。
+
+```rust
+use core::cmp::Ordering::Equal;
+use cosmos_api::{LineProjectionFrame, Region, difference};
+
+let outer = Region::rectangle([-8,-5],[8,5])?;
+let hole = Region::rectangle([-3,-2],[3,2])?;
+let copper = difference(&outer,&hole)?;
+let axis = LineProjectionFrame::from_integers([0,0],[1,0]);
+assert_eq!(copper.project_onto_line(axis)?.interval_count(),1);
+let cut = copper.section_on_line(axis)?;
+drop(copper);
+assert_eq!(cut.interval_count(),2);
+let opening = cut.gap(0).unwrap();
+assert_eq!(opening.start.compare_integer(-3)?,Equal);
+assert_eq!(opening.end.compare_integer(3)?,Equal);
+let wall = Region::rectangle([-3,-2],[3,2])?.section_on_line(axis)?;
+assert_eq!(cut.intersect(&wall)?.interval_count(),2);
+# Ok::<(), cosmos_api::Error>(())
+```
+
+截面沿整条直线计算，保留共线边及孤立相切点。仅与孔壁相切时，接触点仍属于材料。普通区域和代数区域都返回独立的 `AlgebraicProjection`，可换帧、交并、求最短连接段和量取实际截面总长。若要限制测量窗口，先取窗口在同帧的截面再做闭交。示例中孔的两端属于孔壁，闭交因此得到两个单点。
+
+`section_on_line_with_cancel` 和 `section_on_line_with_cost` 支持取消。费用中的 `projected_edge_count` 是实际核验的全部真边片数，包含孔边。请求没有命中材料时，返回同帧空集。方向向量必须非零。C 调用见[圆孔截面](../../include/cosmos/README.md#量取穿过圆孔的实际截面)。
+
+### 定位最窄铜段和内部间隙
+
+先取测量线与闭材料的实际截面。下面的铜区中间有一个槽，截面左右两段各为 5 nm，间隙为 6 nm。方向向量长度为 2 nm，判限时直接传入物理纳米数。
+
+```rust
+use cosmos_api::{difference, LineProjectionFrame, ProjectionWidthKind, Region};
+use core::cmp::Ordering;
+
+let outer = Region::rectangle([-8,-5],[8,5]).unwrap();
+let slot = Region::rectangle([-3,-2],[3,2]).unwrap();
+let copper = difference(&outer,&slot).unwrap();
+let axis = LineProjectionFrame::from_integers([0,0],[2,0]);
+let cut = copper.section_on_line(axis).unwrap();
+let bar = cut.compare_minimum_width_nm(ProjectionWidthKind::Occupied,5).unwrap().unwrap();
+assert_eq!((bar.first_index,bar.tie_count,bar.order),(0,2,Ordering::Equal));
+let space = cut.compare_minimum_width_nm(ProjectionWidthKind::InternalGap,7).unwrap().unwrap();
+assert_eq!((space.first_index,space.tie_count,space.order),(0,1,Ordering::Less));
+let gap = cut.gap(space.first_index).unwrap();
+assert_eq!(gap.start.compare_integer(-2).unwrap(),Ordering::Greater);
+```
+
+普通投影和代数投影都可调用 `compare_minimum_width_nm`。占用查 `interval(first_index)`，间隙查 `gap(first_index)`。并列时返回当前参数方向上最早的原始下标和全部同宽项的数量。反转方向可能改变最早位置。没有适用项时返回 `None`。占用含共线边，孤立切点不形成正占用，但分隔两侧的间隙。无界空白不参加判定。
+
+`compare_minimum_width_nm_with_cancel` 支持取消，`compare_minimum_width_nm_with_cost` 同时给出本次受控峰值和借用量。直接读取有理、二次及高次端点，内联返回，无新结果分配。用正交投影作输入时测得的是足点集合的宽度。单条截面的结果仅适用于所选测量线。
+
+### 代数区域的精确直线投影
+
+`AlgebraicRegion::project_onto_line` 返回自持的 `AlgebraicProjection`。圆盘外扩后再裁切，投影端点就可能超过二次。下面的圆盘半径为 4+√8 nm，经 y≥1 的窗口裁切后，横向投影的正端是 √(23+16√2)，严格介于 6 和 7 之间。
+
+```rust
+use core::cmp::Ordering::{Greater, Less};
+use cosmos_api::{AlgebraicRegion, ClearanceSupport, LineProjectionFrame, Point, RawPoint32,
+                 Region, RoundSupport, union_round_supports};
+
+let image = {
+    let disk = union_round_supports(&[RoundSupport {
+        support: ClearanceSupport::Circle {
+            center: Point::try_from_i32(RawPoint32::new(0, 0))?,
+            through: Point::try_from_i32(RawPoint32::new(2, 2))?,
+        },
+        diameter_nm: 8,
+    }])?;
+    let window = Region::rectangle([-10, 1], [10, 10])?;
+    let cap = AlgebraicRegion::intersect((&disk, &window))?;
+    cap.project_onto_line(LineProjectionFrame::from_integers([0, 0], [1, 0]))?
+};
+assert_eq!(image.interval_count(), 1);
+let row = image.extent().unwrap();
+assert_eq!(row.start.compare(row.end)?, Less);
+assert_eq!(row.end.compare_integer(6)?, Greater);
+assert_eq!(row.end.compare_integer(7)?, Less);
+# Ok::<(), cosmos_api::Error>(())
+```
+
+`interval(i)` 读取已归并的第 i 个闭区间，`gap(i)` 读取相邻区间间的开间。端点按参数 t 比较，跨结果判断物理先后前须确保帧一致，可用 `image.frame()?.as_frame()` 借原帧投影另一份材料。用 `expression_roots()` 取得分子与正分母的节点编号，按 `0..expression_count()` 读取 `expression(id)`。每个端点各用一套局部编号，根号均取非负实支。
+
+C 端用 `cosmos_v1_project_algebraic` 取得 `COSMOS_KIND_ALGEBRAIC_PROJECTION`，按[代数投影示例](../../include/cosmos/README.md#读取代数投影的高次端点)读取端点和比较参数。
+
+### 代数普通交和内缩结果的完整投影
+
+把两个材料的普通交投到直线上时，共边和孤点也可能独立占用一段或一个位置。下面两个区域在 y=4 nm 上共享一条边，公共面积为空。横向投影仍覆盖 [3,7]，竖向投影只含参数 4。
+
+```rust
+use cosmos_api::{AlgebraicRegion, LineProjectionFrame, Region};
+use core::cmp::Ordering::Equal;
+
+let left = AlgebraicRegion::offset_region(&Region::rectangle([0, 0], [10, 4])?, 0)?;
+let right = Region::rectangle([3, 4], [7, 8])?;
+let report = AlgebraicRegion::intersect_ordinary((&left, &right))?;
+assert!(report.area().is_empty());
+let x = report.project_onto_line(LineProjectionFrame::from_integers([0, 0], [1, 0]))?;
+let (_, edge, _) = report.into_parts();
+let y = edge.project_onto_line(LineProjectionFrame::from_integers([0, 0], [0, 1]))?;
+drop(edge);
+let row = x.interval(0).unwrap();
+assert_eq!(row.start.compare_integer(3)?, Equal);
+assert_eq!(row.end.compare_integer(7)?, Equal);
+let point = y.interval(0).unwrap();
+assert!(point.is_point);
+assert_eq!(point.start.compare_integer(4)?, Equal);
+# Ok::<(), cosmos_api::Error>(())
+```
+
+`AlgebraicOrdinaryIntersection`、`AlgebraicWireIntersection`、`AlgebraicInset`、`ErosionCurves` 和 `ErosionPoints` 均支持相同的三个投影入口。真边界交与线面代数普通交都返回 `AlgebraicWireIntersection`。例如直线穿过圆盘，真边界交只保留两个交点，线面普通交保留整条弦。投影到原直线时，前者保留中间净空。成本中的 `projected_edge_count` 只计实际读取的真边界片和一维曲段，孤点不计为边。
+
+### 凸内缩可行中心的投影
+
+对宽 6 nm、高 2 nm 的矩形，半径为 1 nm 的圆盘仍能放入。全部可行中心组成闭线段，从 (1,1) 到 (5,1)。沿 x 轴占用 [1,5]，沿 y 轴只占用一个位置。
+
+```rust
+use cosmos_api::{AlgebraicRegion, LineProjectionFrame, Point, RawPoint32};
+use core::cmp::Ordering::Equal;
+
+let p = |x,y| Point::try_from_i32(RawPoint32::new(x,y));
+let polygon = [p(0,0)?,p(6,0)?,p(6,2)?,p(0,2)?];
+let centers = AlgebraicRegion::inset_convex_polygon_ordinary(&polygon,1)?;
+let x = centers.project_onto_line(LineProjectionFrame::from_integers([0,0],[1,0]))?;
+let y = centers.project_onto_line(LineProjectionFrame::from_integers([0,0],[0,1]))?;
+drop(centers);
+let row = x.interval(0).unwrap();
+assert_eq!(row.start.compare_integer(1)?, Equal);
+assert_eq!(row.end.compare_integer(5)?, Equal);
+let row = y.interval(0).unwrap();
+assert!(row.is_point);
+assert_eq!(row.start.compare_integer(1)?, Equal);
+# Ok::<(), cosmos_api::Error>(())
+```
+
+`ConvexInset`、`AlgebraicPoint` 和 `AlgebraicClosedSegment` 都支持 `project_onto_line`、`project_onto_line_with_cancel` 和 `project_onto_line_with_cost`。实际输入为闭线段时，`projected_edge_count` 始终为 1。空集和独立点均为 0。需要保留唯一中心或线段时，选择普通内缩。正则化内缩只保留二维部分。
+
+### 普通投影转为代数投影
+
+同一条测量轴上，普通区域的投影可以和代数材料一起计算净距。矩形在轴上占用 [8,12]，圆焊盘占用 [−5,5]，两者相距 3 nm。
+
+```rust
+use cosmos_api::{ClearanceSupport, LineProjectionFrame, Point, RawPoint32, Region,
+                 RoundSupport, union_round_supports};
+
+let frame = LineProjectionFrame::from_integers([0, 0], [1, 0]);
+let strip = Region::rectangle([8, 1], [12, 3])?.project_onto_line(frame)?;
+let pad = union_round_supports(&[RoundSupport {
+    support: ClearanceSupport::Point(Point::try_from_i32(RawPoint32::new(0, 0))?),
+    diameter_nm: 10,
+}])?.project_onto_line(frame)?;
+let converted = strip.to_algebraic()?;
+drop(strip);
+assert_eq!(converted.compare_gap_nm(&pad, 3)?, Some(core::cmp::Ordering::Equal));
+# Ok::<(), cosmos_api::Error>(())
+```
+
+`LineProjection::to_algebraic` 复制原有理帧和全部闭区间的精确参数值。新投影独立持有数据，保留二次根号的正负支、孤点和净空。需要取消或费用信息时使用 `to_algebraic_with_cancel` 或 `to_algebraic_with_cost`。转换不重新读取图元，`projected_edge_count` 为零。两份投影在同一直线上但参数帧不同时，先用 `reframe` 统一帧。
+
+### 代数投影的同线换帧
+
+`AlgebraicProjection::reframe` 在同一条直线上改变锚点、方向和参数单位。两条直线平行但不重合时，换帧会返回 `ContractMismatch`。空集也校验两条直线。选择反向时，各行次序和每一行的左右端点同步反转。
+
+```rust
+use cosmos_api::{ClearanceSupport, LineProjectionFrame, Point, RawPoint32,
+                 RoundSupport, union_round_supports};
+use core::cmp::Ordering::Equal;
+
+let center = Point::try_from_i32(RawPoint32::new(3, 0))?;
+let pad = union_round_supports(&[RoundSupport {
+    support: ClearanceSupport::Point(center), diameter_nm: 4,
+}])?;
+let old = pad.project_onto_line(LineProjectionFrame::from_integers([0, 0], [1, 0]))?;
+let new = old.reframe(LineProjectionFrame::from_integers([7, 0], [-2, 0]))?;
+drop((pad, old));
+let span = new.extent().unwrap();
+assert_eq!(span.start.compare_integer(1)?, Equal);
+assert_eq!(span.end.compare_integer(3)?, Equal);
+# Ok::<(), cosmos_api::Error>(())
+```
+
+例中原横坐标区间为 [1,5]，换帧后的参数区间为 [1,3]，实际占用仍为 4 nm。可借用另一份投影的 `frame()?.as_frame()` 对齐参数，再做交并或间距判定。连续换帧可能增加精确表达式的节点数和有理幅值。可用 `reframe_with_cost` 查看受控峰值与冻结费用，或用 `reframe_with_cancel` 中止。
+
+### 代数投影的同帧并集与交集
+
+两份 `AlgebraicProjection` 可直接取并集 `unite` 和普通交集 `intersect`。锚和方向的四个有理分量须各自相等，即使投影为空。下例中两个半径为 1 nm 的圆盘相距很远，沿 x 轴投影后恰好在一个参数处相接。
+
+```rust
+use cosmos_api::{ClearanceSupport, LineProjectionFrame, Point, RawPoint32,
+                 RoundSupport, union_round_supports};
+use core::cmp::Ordering::Equal;
+
+let frame = LineProjectionFrame::from_integers([0, 0], [1, 0]);
+let project = |x, y| {
+    let center = Point::try_from_i32(RawPoint32::new(x, y))?;
+    union_round_supports(&[RoundSupport {
+        support: ClearanceSupport::Point(center), diameter_nm: 2,
+    }])?.project_onto_line(frame)
+};
+let left = project(0, 0)?;
+let right = project(2, 10)?;
+let both = left.intersect(&right)?;
+let either = left.unite(&right)?;
+drop((left, right));
+let contact = both.interval(0).unwrap();
+assert!(contact.is_point);
+assert_eq!(contact.start.compare_integer(1)?, Equal);
+assert_eq!(either.interval_count(), 1);
+assert_eq!(either.extent().unwrap().end.compare_integer(3)?, Equal);
+# Ok::<(), cosmos_api::Error>(())
+```
+
+单点交集的占用长度为零，检查是否存在共同参数请用 `is_empty()`。结果可继续取交并或量取总长。两种操作均有 `_with_cancel` 和 `_with_cost` 入口，直接消费已发布投影，成本中的 `projected_edge_count` 为零。
+
+### 代数投影的净距与最短连接段
+
+同帧两份 `AlgebraicProjection` 可用 `compare_gap_nm` 与整纳米限值精确比较，也可用 `closest_span` 取得一条自持的最短闭连接段。若投影相交，连接段为最小公共参数处的单点。若两者分离，连接段的两个端点分别属于两份投影。等长时取参数靠前的一段。
+
+```rust
+use cosmos_api::{ClearanceSupport, LineProjectionFrame, Point, RawPoint32,
+                 RoundSupport, union_round_supports};
+use core::cmp::Ordering::Equal;
+
+let frame = LineProjectionFrame::from_integers([0, 0], [3, 4]);
+let project = |x, y| {
+    let center = Point::try_from_i32(RawPoint32::new(x, y))?;
+    union_round_supports(&[RoundSupport {
+        support: ClearanceSupport::Point(center), diameter_nm: 10,
+    }])?.project_onto_line(frame)
+};
+let left = project(0, 0)?;
+let right = project(9, 12)?;
+assert_eq!(left.compare_gap_nm(&right, 5)?, Some(Equal));
+let span = left.closest_span(&right)?;
+drop((left, right));
+let pair = span.interval(0).unwrap();
+assert_eq!(pair.start.compare_integer(1)?, Equal);
+assert_eq!(pair.end.compare_integer(2)?, Equal);
+# Ok::<(), cosmos_api::Error>(())
+```
+
+例中参数差为 1，方向模长为 5 nm，实际净距为 5 nm。只需判定是否满足限值时直接读取比较结果。任一输入为空时，判限返回 `None`，连接段投影为空。先检查 `is_empty()` 再用 `measure_length` 量取净距。两种操作均支持 `_with_cancel` 与 `_with_cost`。
+
+### 代数投影的实际占用总长
+
+`AlgebraicProjection::measure_length(width_bits)` 量取所有占用区间在平面内的总长，返回自持的 `WireLength`。重叠只计一次，不计内部净空。每段参数宽度须乘方向向量的模。以下两个直径为 10 nm 的圆盘在指定方向上的投影相接，方向模长为 5，合并后参数宽度为 4，实际占用为 20 nm。
+
+```rust
+use cosmos_api::{ClearanceSupport, LineProjectionFrame, MeasureUnit, Point,
+                 RawPoint32, RoundSupport, union_round_supports};
+
+let pads = [(0, 0), (14, 2)].map(|(x, y)| RoundSupport {
+    support: ClearanceSupport::Point(Point::try_from_i32(RawPoint32::new(x, y)).unwrap()),
+    diameter_nm: 10,
+});
+let length = {
+    let region = union_round_supports(&pads)?;
+    let image = region.project_onto_line(LineProjectionFrame::from_integers([0, 0], [3, 4]))?;
+    assert_eq!(image.interval_count(), 1);
+    image.measure_length(24)?
+};
+let row = length.length()?;
+assert!(matches!(row.unit, MeasureUnit::Nanometre));
+let unpack = |words: &[u32]| words.iter().rev()
+    .fold(0u128, |a, &b| a.checked_mul(1 << 32).unwrap() + u128::from(b));
+let expected = 20u128.checked_mul(1u128 << row.fraction_bits).unwrap();
+assert!(unpack(row.lower_numerator) <= expected && expected <= unpack(row.upper_numerator));
+# Ok::<(), cosmos_api::Error>(())
+```
+
+例中的幅值可放进 `u128`。一般结果按 `fraction_bits` 解释两端的全部幅值字。实际总宽度不超过 2^−width_bits nm。可用 `measure_length_with_cancel` 中止，或用 `measure_length_with_cost` 读取受控峰值、闭区间数与细化轮数。
 
 ### 普通交的整份投影与点集投影
 
@@ -1650,7 +1959,7 @@ assert_eq!(item.start.center().numerator_limbs(), &[3]);
 # Ok::<(), cosmos_api::Error>(())
 ```
 
-C 接口 [cosmos_v1_project](../../include/cosmos/cosmos_query.h) 接受单点、点集、普通区域、线集、普通区域交和支撑普通交报告，也接受它们拆出的分项。对整份报告投影只借用报告，之后仍可 `cosmos_v1_take_parts`。投影句柄独立拥有参数帧和区间，使用 `cosmos_v1_projection_info`、`cosmos_v1_projection_interval` 按序读取。代数区域和内缩报告及其分项不适用。
+C 接口 [cosmos_v1_project](../../include/cosmos/cosmos_query.h) 接受单点、点集、普通区域、线集、普通区域交和支撑普通交报告，也接受它们拆出的分项。对整份报告投影只借用报告，之后仍可 `cosmos_v1_take_parts`。投影句柄独立拥有参数帧和区间，使用 `cosmos_v1_projection_info`、`cosmos_v1_projection_interval` 按序读取。对代数区域、代数分维报告与对应分项使用 [cosmos_v1_project_algebraic](../../include/cosmos/README.md#读取代数投影的高次端点)，以端点局部表达式读取参数。
 
 ### 合并和相交同一方向的占用区间
 

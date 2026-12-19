@@ -58,27 +58,28 @@ pub unsafe extern "C" fn cosmos_v1_select_region_at_points(
 
 #[cfg(test)]
 mod tests {
+    use crate::ffi::test_context::Opened;
     use super::*;
-    use crate::{context::Context, status::BUDGET};
+    use crate::status::BUDGET;
     use cosmos_api::Region;
 
     #[test]
     fn selection_refuses_a_short_budget_without_changing_the_output() {
-        let mut context = Context::new(0).unwrap();
+        let mut context = Opened::new();
         let value = Region::rectangle([0,0], [4,4]).unwrap();
-        let region = context.publish_work(Object::Region(value), 0).unwrap();
+        let region = context.with(|live| live.publish_work(Object::Region(value), 0).unwrap());
         let input = [Point { x: 1, y: 1 }];
         let mut out = 89;
         // C 输入、输出与整批转换恰好获准，选面流程仍须为原生控制和工作表留出空间。
-        context.leave_test_budget(CONTROL + size_of::<(Point, Handle)>() as u64 + size_of::<cosmos_api::Point>() as u64);
+        context.with(|live| live.leave_test_budget(CONTROL + size_of::<(Point, Handle)>() as u64 + size_of::<cosmos_api::Point>() as u64));
         // Safety：创建线程独占上下文。输出和单点输入分离，位于各自完整有效的对象内。
         let rc = unsafe {
             cosmos_v1_select_region_at_points(
-                std::ptr::from_mut(&mut context).cast(), region, 0, input.as_ptr(), 1, &mut out,
+                context.raw(), region, 0, input.as_ptr(), 1, &mut out,
             )
         };
         assert_eq!(rc, BUDGET);
         assert_eq!(out, 89);
-        context.release(region).unwrap();
+        context.with(|live| live.release(region).unwrap());
     }
 }

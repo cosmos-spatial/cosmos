@@ -81,6 +81,12 @@ $cosmosExpected = @(
     'cosmos_v1_transform', 'cosmos_v1_project', 'cosmos_v1_projection_info', 'cosmos_v1_projection_interval',
     'cosmos_v1_projection_compare_gap', 'cosmos_v1_projection_closest_span',
     'cosmos_v1_projection_reframe',
+    'cosmos_v1_project_algebraic', 'cosmos_v1_algebraic_projection_interval',
+    'cosmos_v1_section_on_line', 'cosmos_v1_projection_compare_minimum_width',
+    'cosmos_v1_query_scene', 'cosmos_v1_scene_info', 'cosmos_v1_scene_object', 'cosmos_v1_scene_incident',
+    'cosmos_v1_scene_rule', 'cosmos_v1_scene_pair', 'cosmos_v1_scene_conflict', 'cosmos_v1_scene_witness',
+    'cosmos_v1_algebraic_projection_node', 'cosmos_v1_algebraic_projection_compare',
+    'cosmos_v1_algebraic_projection_compare_integer', 'cosmos_v1_projection_to_algebraic',
     'cosmos_v1_measure', 'cosmos_v1_measure_words',
     'cosmos_v1_rational_calc',
     'cosmos_v1_from_curves',
@@ -96,6 +102,7 @@ $cosmosExpected = @(
     'cosmos_v1_trace_wire_visits', 'cosmos_v1_wire_visit_summary', 'cosmos_v1_wire_visit_range',
     'cosmos_v1_wire_visit', 'cosmos_v1_wire_visit_hit', 'cosmos_v1_measure_wire_visits',
     'cosmos_v1_wire_visit_contour_count', 'cosmos_v1_wire_visit_contour', 'cosmos_v1_wire_visit_junction',
+    'cosmos_v1_wire_runs', 'cosmos_v1_wire_run_memberships', 'cosmos_v1_measure_wire_run',
     'cosmos_v1_intersect_boundaries', 'cosmos_v1_intersection', 'cosmos_v1_open', 'cosmos_v1_rectangle', 'cosmos_v1_region',
     'cosmos_v1_region_exact', 'cosmos_v1_release', 'cosmos_v1_union', 'cosmos_v1_version',
     'cosmos_v1_wire_exact', 'cosmos_v1_xor'
@@ -171,7 +178,7 @@ foreach ($flavor in $cosmosFlavors) {
         $source, 'cosmos.dll.lib') $working 'compile-rational-c11' 60
     Invoke-BridgeProgram (Join-Path $working 'rational.exe') @() $working 'rational' 60
 
-    foreach ($case in @('query', 'component-locations', 'seed-selection', 'region-relation', 'region-ops', 'mixed-chain', 'mixed-trace', 'coverage', 'projection', 'projection-gap', 'projection-sets', 'round-union', 'round-boundary-gaps', 'round-boundary-report', 'round-batches', 'round-boolean-trace', 'round-contact', 'round-trace', 'algebraic-intersection', 'algebraic-wire', 'wire-visits', 'wire-visit-length', 'wire-junction', 'advanced', 'finish', 'set-distance')) {
+    foreach ($case in @('query', 'component-locations', 'seed-selection', 'region-relation', 'region-ops', 'mixed-chain', 'mixed-trace', 'coverage', 'projection', 'projection-gap', 'projection-sets', 'algebraic-projection', 'projection-parts', 'projection-lift', 'line-section', 'projection-width', 'scene', 'round-union', 'round-boundary-gaps', 'round-boundary-report', 'round-batches', 'round-boolean-trace', 'round-contact', 'round-trace', 'algebraic-intersection', 'algebraic-wire', 'wire-visits', 'wire-visit-length', 'wire-junction', 'wire-runs', 'advanced', 'finish', 'set-distance')) {
         $source = Join-Path $PSScriptRoot "$case.c"
         Invoke-BridgeProgram $cosmosCl @('/nologo', '/std:c11', '/utf-8', '/W4', '/WX', '/I.',
             "/Fe:$case.exe", $source, 'cosmos.dll.lib') $working "compile-$case-c11" 60

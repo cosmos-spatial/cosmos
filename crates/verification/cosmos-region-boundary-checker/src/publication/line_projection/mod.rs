@@ -29,9 +29,11 @@ mod tests;
 mod wire_tests;
 
 pub use entry::{project_published_region, project_published_wire};
+pub(crate) use entry::{frame_inputs, include_image_frame, validate_frame};
 pub use frame::LineProjectionFrame;
 pub use gap::compare_projection_gap;
 pub use reframe::reframe_projection;
+pub(crate) use sets::ProjectionSetOperation;
 pub use sets::{closest_projection_span, intersect_projections, unite_projections};
 pub use single::ProjectionPart;
 pub use parts::{project_ordinary_parts, project_wire_parts};

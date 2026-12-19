@@ -41,6 +41,10 @@ fn only_the_wrapped_maximal_component_or_the_canonical_whole_ring_can_pass() -> 
     for bad in [&[0,2,8,11][..], &[8,1], &[7,2], &[8,2,9,11], &[8,2,10,3], &[u64::MAX,2], &[]] {
         reject(&q,bad);
     }
+    let report = crate::published_wire_visits(&wire, PublishedRegionRef::Legacy(&r), EMPTY, 0)?;
+    let owned = Query::new(&report, 0, Scope::Material, EMPTY)?;
+    check(&owned, &[8,2], EMPTY)?;
+    for bad in [&[0,2,8,11][..], &[8,1], &[7,2], &[0,11], &[]] { reject(&owned, bad); }
     let all = Query::new(&order,0,Scope::All,EMPTY)?;
     check(&all,&[0,11],EMPTY)?;
     reject(&all,&[1,0]);

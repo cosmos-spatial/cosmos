@@ -49,9 +49,13 @@ pub use general::{PublishedRoundUnionTrace, RoundBoundarySpan, trace_published_r
 pub use general::{PublishedRoundBooleanTrace, RoundBooleanSpan, RoundBoundarySources, trace_round_batches_boolean};
 pub use general::buffer_published_points;
 pub use general::{GridArithmetic, GridScalar};
+pub use general::scene;
 pub use general::{AlgebraicDistanceSource, AlgebraicMetricDistanceNm, AlgebraicMetricExpression,
     AlgebraicMetricScalar, PublishedAlgebraicNearestPoints, algebraic_distance_borrowed_bytes,
     nearest_algebraic_published_points};
+pub use general::{AlgebraicProjectedInterval, AlgebraicProjectionGap, AlgebraicProjectedScalar,
+    AlgebraicProjectionFrameView, PublishedAlgebraicProjection, project_published_algebraic_region};
+pub use general::algebraic_projection_ops;
 pub use general::{DistanceNm, DistanceSource, PublishedNearestPoints, nearest_published_points, ordinary_distance_borrowed_bytes};
 pub use general::{OffsetDistanceNm, OffsetDistanceOperands, OffsetNearestCoordinate, OffsetSquaredDistance,
     PublishedOffsetNearestPoints, nearest_offset_published_points, nearest_offset_with_resident_control};

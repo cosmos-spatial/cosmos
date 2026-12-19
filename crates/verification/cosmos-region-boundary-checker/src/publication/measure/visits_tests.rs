@@ -40,7 +40,7 @@ fn binding_includes_order_rows_and_scope_and_budget_includes_original_owners() -
     let ledger = budget(source, 0, EMPTY, WORKING_SET_LIMIT)?;
     {
         let ctx = DyadicContext::new(96, &ledger, EMPTY);
-        let cert = evaluate(source, 32, &ctx, true, EMPTY)?.unwrap();
+        let cert = evaluate(source, 32, &ctx, &ledger, true, EMPTY)?.unwrap();
         assert!(cert.satisfies(&ctx)?);
         let mut words = std::vec![0; result::encode(&cert, None, EMPTY)?];
         result::encode(&cert, Some(&mut words), EMPTY)?;

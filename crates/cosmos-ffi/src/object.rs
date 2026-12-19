@@ -31,6 +31,8 @@ pub(crate) enum Object {
     ErosionPoints(ErosionPoints),
     Nearest(bridge::IndexedPointRegionDistances),
     Projection(LineProjection),
+    AlgebraicProjection(cosmos_api::AlgebraicProjection),
+    Scene(cosmos_api::SceneReport),
     RegionMeasure(RegionMeasure),
     WireLength(WireLength),
     Network(WireNetwork),
@@ -110,6 +112,8 @@ impl Object {
             Self::Nearest(value) => Ok(Storage {
                 exclusive: value.allocation_bytes(), ..Storage::default()
             }),
+            Self::AlgebraicProjection(value) => Ok(exclusive(value.allocation_bytes())),
+            Self::Scene(value) => Ok(exclusive(value.allocation_bytes())),
             Self::Projection(value) => Ok(Storage {
                 exclusive: value.allocation_bytes(), ..Storage::default()
             }),
@@ -172,6 +176,8 @@ impl Object {
             Self::ErosionPoints(_) => size_of::<ErosionPoints>(),
             Self::Nearest(_) => size_of::<bridge::IndexedPointRegionDistances>(),
             Self::Projection(_) => size_of::<LineProjection>(),
+            Self::AlgebraicProjection(_) => size_of::<cosmos_api::AlgebraicProjection>(),
+            Self::Scene(_) => size_of::<cosmos_api::SceneReport>(),
             Self::RegionMeasure(_) => size_of::<RegionMeasure>(),
             Self::WireLength(_) => size_of::<WireLength>(),
         }) as u64

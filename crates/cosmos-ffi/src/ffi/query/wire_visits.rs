@@ -10,6 +10,7 @@ use std::mem::size_of;
 
 mod junction;
 mod length;
+mod runs;
 #[cfg(test)]
 mod tests;
 
@@ -20,6 +21,7 @@ pub(crate) struct Summary {
 }
 
 #[repr(C)]
+#[derive(Clone, Copy)]
 pub(crate) struct VisitRange { first: u64, count: u64 }
 
 #[repr(C)]

@@ -9,7 +9,7 @@ use cosmos_runtime::{BudgetedScratch, ResourceLedger};
 type Span = [usize; 2];
 const SLOTS: usize = 128;
 
-pub(super) fn budget<'a>(
+pub(in crate::algebraic::general) fn budget<'a>(
     inputs: impl ExactSizeIterator<Item = Input<'a>> + Clone, cancel: CancellationToken<'_>,
     input_bytes: u64, outer: u64, limit: u64,
 ) -> Result<ResourceLedger> {

@@ -12,6 +12,11 @@ pub(super) enum Parameters<'a> {
 }
 
 impl<'a> LineProjectionFrame<'a> {
+    /// 外部幅值可能借自同一份输入，供调用方合并实际借用地址。
+    pub(crate) fn borrowed_limbs(self) -> Option<[RationalInputLimbs<'a>; 4]> {
+        match self.0 { Parameters::Limbs(inputs) => Some(inputs), Parameters::Integers(_) => None }
+    }
+
     /// 分子、正分母按小端 u32 幅值，必须既约且无高零。零写作空分子及分母 [1]。
     /// 幅值可为任意有限位长，执行时检查借用及计算预算。
     pub const fn from_limbs(origin: [RationalInputLimbs<'a>; 2], direction: [RationalInputLimbs<'a>; 2]) -> Self {

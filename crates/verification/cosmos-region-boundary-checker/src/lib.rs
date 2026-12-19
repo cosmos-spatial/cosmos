@@ -65,9 +65,14 @@ pub use algebraic::{PublishedRoundUnionTrace, RoundBoundarySpan, trace_published
 pub use algebraic::{PublishedRoundBooleanTrace, RoundBooleanSpan, RoundBoundarySources, trace_round_batches_boolean};
 pub use algebraic::buffer_published_points;
 pub use algebraic::{GridArithmetic, GridScalar};
+pub use algebraic::scene;
 pub use algebraic::{AlgebraicDistanceSource, AlgebraicMetricDistanceNm, AlgebraicMetricExpression,
     AlgebraicMetricScalar, PublishedAlgebraicNearestPoints, algebraic_distance_borrowed_bytes,
     nearest_algebraic_published_points};
+pub use algebraic::{AlgebraicProjectedInterval, AlgebraicProjectionGap, AlgebraicProjectedScalar,
+    AlgebraicProjectionFrameView, PublishedAlgebraicProjection, project_published_algebraic_region};
+pub use algebraic::algebraic_projection_ops;
+pub use algebraic_projection_ops::{ProjectionMinimum, ProjectionWidthKind};
 pub use algebraic::{DistanceNm, DistanceSource, PublishedNearestPoints, nearest_published_points, ordinary_distance_borrowed_bytes};
 pub use algebraic::{OffsetDistanceNm, OffsetDistanceOperands, OffsetNearestCoordinate, OffsetSquaredDistance,
     PublishedOffsetNearestPoints, nearest_offset_published_points, nearest_offset_with_resident_control};
@@ -85,7 +90,7 @@ pub use publication::line_projection::{
 pub use publication::wire_runs::{PublishedWireSourceRuns, WireRunMembership};
 pub use publication::measure::{
     MeasureCost, MeasureInterval, MeasureUnit, PublishedRegionMeasure, PublishedWireLength, WireLengthScope,
-    measure_algebraic_curves, measure_algebraic_region, measure_projection, measure_published_contacts, measure_published_region, measure_published_wire,
+    measure_algebraic_curves, measure_algebraic_region, measure_algebraic_projection, measure_projection, measure_published_contacts, measure_published_region, measure_published_wire,
 };
 pub use point_location::{RegionPointLocation, RegionPointLocationCost, RegionPointLocations,
     locate_filled_contours_batch, locate_region, locate_region_batch};

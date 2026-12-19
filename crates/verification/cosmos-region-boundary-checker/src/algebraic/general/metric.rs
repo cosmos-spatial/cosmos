@@ -6,9 +6,14 @@ mod candidate;
 pub(super) mod disk;
 mod feature;
 mod location;
+mod projection;
+pub use projection::{AlgebraicProjectedInterval, AlgebraicProjectionGap, AlgebraicProjectedScalar,
+    AlgebraicProjectionFrameView, PublishedAlgebraicProjection, project_published_algebraic_region};
+pub use projection::operations as algebraic_projection_ops;
 mod range;
 mod result;
 mod scalar;
+pub mod scene;
 mod search;
 pub(super) mod stroke;
 pub(super) mod stroke_check;
@@ -67,6 +72,11 @@ fn fixed(outer: u64) -> Result<u64> {
     // 候选、双树前沿描述、搜索及包装阶段的同时活跃控制。
     super::controls()?.checked_add(outer)
         .and_then(|n| n.checked_add(local_control())).ok_or_else(capacity_error)
+}
+
+/// 自行按实际借用计入取消状态的查询只取其余固定控制，保留原元组的对齐余量。
+fn arithmetic_control() -> u64 {
+    local_control() - size_of::<CancellationState>() as u64
 }
 
 pub(super) fn local_control() -> u64 {

@@ -10,10 +10,17 @@ use cosmos_runtime::{BudgetedScratch, ResourceLedger};
 pub(crate) fn expected<'l>(input: &[Disk], orders: &Orders<'_>, ledger: &'l ResourceLedger,
     cancel: CancellationToken<'_>) -> Result<BudgetedScratch<'l, u64>> {
     check_orders(input, orders, cancel)?;
-    let source = orders.source();
     let (x, _) = orders.ends();
     let ranks = orders.y_ranks();
-    let mut expected = BudgetedScratch::try_allocate_filled(ledger, source.len(), 0u64, cancel)?;
+    counts(x, ranks, ledger, cancel)
+}
+
+/// 由已核定的两轴端点排列和一基 Y 秩计算每次插入应有的交数。
+/// 同时供闭盘和静态场景的独立检查。调用者保证 x 和 ranks 等长并为偶数。
+pub(crate) fn counts<'l>(
+    x: &[usize], ranks: &[usize], ledger: &'l ResourceLedger, cancel: CancellationToken<'_>,
+) -> Result<BudgetedScratch<'l, u64>> {
+    let mut expected = BudgetedScratch::try_allocate_filled(ledger, x.len() / 2, 0u64, cancel)?;
     let mut nodes = BudgetedScratch::try_allocate(ledger, ranks.len())?;
     for _ in ranks {
         observe(cancel)?;

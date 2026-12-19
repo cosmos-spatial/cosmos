@@ -142,22 +142,8 @@ impl<'a> WireSourceRuns<'a> {
     /// @complexity 正长部分 O(1)。孤点借用所在接点，代价同 junction_before。
     /// @thread_safety 无分配，原边切片只在本次借用期间有效。
     pub fn get(&self, i: usize) -> Option<WireSourceRun<'_>> {
-        let [a, b] = self.runs.cells(i)?;
-        let rows = self.runs.rows();
-        let [first, tail] = self.runs.row_ranges(i)?;
-        if first.is_empty() {
-            let at = if first.start == rows.end {
-                self.order.junction_after(first.start.checked_sub(1)?)?
-            } else {
-                self.order.junction_before(first.start)?
-            };
-            return Some(WireSourceRun::Point { at });
-        }
-        if self.runs.is_closed() && a == 0 && first.end == rows.end {
-            return Some(WireSourceRun::Cycle { rows });
-        }
-        let second = (!tail.is_empty()).then_some(tail);
-        Some(WireSourceRun::Span { first, second, start_included: a % 2 == 0, end_included: b % 2 == 0 })
+        use super::wire_junction::DirectedRows;
+        self.order.run_at(&self.runs, i)
     }
 }
 

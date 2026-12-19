@@ -6,7 +6,7 @@ use crate::{
     status::{HANDLE, LIMIT, RANGE, Result, Status},
     views::{self, DistanceNode, DistancePair, Edge, Scalar, Shape, scalar},
 };
-use cosmos_api::{AlgebraicMetricExpression, bridge};
+use cosmos_api::bridge;
 use std::mem::size_of;
 
 fn output<T>(ctx: *mut Opaque, out: *mut T) -> Result<()> {
@@ -60,9 +60,16 @@ pub unsafe extern "C" fn cosmos_v1_exact_edge(
     }
 }
 
-fn scalar_control(location: Scalar) -> u64 {
+fn scalar_control(location: Scalar, object: &Object) -> u64 {
     let base = CONTROL + 8 * size_of::<bridge::ExactEdge<'_>>() as u64;
-    if location.table == views::wire_visits::TABLE { base + views::wire_visits::VISIT_CONTROL } else { base }
+    match location.table {
+        views::wire_visits::TABLE => base + views::wire_visits::VISIT_CONTROL,
+        crate::query::ALGEBRAIC_COEFFICIENT | crate::query::PROJECTION_FRAME
+            if matches!(object, Object::AlgebraicProjection(_)) => {
+            base + crate::query::PROJECTION_VIEW_CONTROL
+        }
+        _ => base,
+    }
 }
 
 /// Safety：独占上下文及一份对齐可写的标量解释头。
@@ -74,8 +81,9 @@ pub unsafe extern "C" fn cosmos_v1_scalar_info(
     unsafe {
         call(ctx, |context| {
             output(ctx, out)?;
-            context.outer(0, scalar_control(location))?;
-            let value = views::scalar(context.get(location.owner)?, location)?;
+            let object = context.get(location.owner)?;
+            context.outer(0, scalar_control(location, object))?;
+            let value = views::scalar(object, location)?;
             out.write(scalar::info(value));
             Ok(())
         })
@@ -92,9 +100,12 @@ pub unsafe extern "C" fn cosmos_v1_scalar_words(
     unsafe {
         call(ctx, |context| {
             output(ctx, out)?;
-            let control = scalar_control(location);
-            if location.table == views::wire_visits::TABLE { context.outer(0, control)?; }
-            let value = views::scalar(context.get(location.owner)?, location)?;
+            let object = context.get(location.owner)?;
+            let control = scalar_control(location, object);
+            if location.table == views::wire_visits::TABLE || matches!(object, Object::AlgebraicProjection(_)) {
+                context.outer(0, control)?;
+            }
+            let value = views::scalar(object, location)?;
             let coefficient = scalar::coefficient(value, part, index as usize)?;
             let [numerator, denominator] = coefficient.words();
             let numerator_words = u32::try_from(numerator.len()).map_err(|_| LIMIT)?;
@@ -148,20 +159,9 @@ pub unsafe extern "C" fn cosmos_v1_distance_node(
             output(ctx, out)?;
             let Object::Distance(value) = context.get(owner)? else { return Err(HANDLE); };
             context.outer(0, CONTROL)?;
-            let absent = u32::MAX;
-            let (kind, left, right) = match value.squared_distance().expression(index).ok_or(RANGE)? {
-                AlgebraicMetricExpression::Rational(_) => (0, absent, absent),
-                AlgebraicMetricExpression::Add(a, b) => (1, a, b),
-                AlgebraicMetricExpression::Subtract(a, b) => (2, a, b),
-                AlgebraicMetricExpression::Multiply(a, b) => (3, a, b),
-                AlgebraicMetricExpression::Sqrt(a) => (4, a, absent),
-            };
-            let coefficient = if kind == 0 {
-                Scalar { owner, row: u64::from(index), table: views::METRIC, field: 0 }
-            } else {
-                Scalar::default()
-            };
-            out.write(DistanceNode { kind, left, right, reserved: 0, coefficient });
+            let expression = value.squared_distance().expression(index).ok_or(RANGE)?;
+            let location = Scalar { owner, row: u64::from(index), table: views::METRIC, field: 0 };
+            out.write(DistanceNode::from_expression(expression, location));
             Ok(())
         })
     }

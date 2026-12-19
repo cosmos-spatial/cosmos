@@ -22,3 +22,24 @@ pub fn measure_wire_visits(
     let outer = super::with_state_covered(outer, cancel)?;
     report.measure_with_outer(rows, scope, width_bits, cancel, outer).map(|(v, _)| v)
 }
+
+/// 报告与取消状态各由内层建表账覆盖一次。目录只在报告借用期间存活。
+pub fn wire_runs<'a>(
+    report: &'a WireVisitReport, contour: usize, scope: crate::WireLocationScope, outer: u64,
+    cancel: CancellationToken<'_>,
+) -> Result<crate::WireVisitRuns<'a>> {
+    report.runs_with_outer(contour, scope, cancel, super::with_state_covered(outer, cancel)?)
+}
+
+/// 批量转换时目录仍然存活，按实获字节与输出暂存同时计量。
+pub fn wire_runs_allocation_bytes(runs: &crate::WireVisitRuns<'_>) -> u64 {
+    runs.allocation_bytes()
+}
+
+/// 量测期间内层计入报告、临时目录、取消状态。返回的长度不依赖目录。
+pub fn measure_wire_run(
+    runs: &crate::WireVisitRuns<'_>, index: usize, width_bits: u32, outer: u64, cancel: CancellationToken<'_>,
+) -> Result<crate::WireLength> {
+    let outer = super::with_state_covered(outer, cancel)?;
+    runs.measure_with_outer(index, width_bits, cancel, outer).map(|(v, _)| v)
+}

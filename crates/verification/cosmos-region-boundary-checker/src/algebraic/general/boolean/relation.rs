@@ -33,13 +33,16 @@ fn budget(
     observe_at(cancel, ErrorStage::ResourceAdmission)?;
     let borrowed = Input::borrowed(inputs)?.checked_add(cancel.borrowed_state_bytes() as u64)
         .ok_or_else(capacity_error)?;
-    let extra = size_of::<(
+    let fixed = fixed_control(outer)?.checked_add(extra_control()).ok_or_else(capacity_error)?;
+    ResourceLedger::new(borrowed, fixed, limit, limit)
+}
+
+pub(in crate::algebraic::general) fn extra_control() -> u64 {
+    size_of::<(
         [[Input<'_>; 2]; 6], [CancellationToken<'_>; 8], [Result<RegionRelation>; 8],
         [RegionRelation; 6], [Result<ResourceLedger>; 2], [ResourceLedger; 2],
         [BudgetedScratch<'_, u8>; 6], [[i64; 2]; 10], [usize; 80], [u8; 32], [D; 18],
-    )>() as u64;
-    let fixed = fixed_control(outer)?.checked_add(extra).ok_or_else(capacity_error)?;
-    ResourceLedger::new(borrowed, fixed, limit, limit)
+    )>() as u64
 }
 
 fn execute(
@@ -55,7 +58,7 @@ fn execute(
     result
 }
 
-fn prepare<'l>(
+pub(in crate::algebraic::general) fn prepare<'l>(
     inputs: [Input<'_>; 2], cancel: CancellationToken<'_>, ledger: &'l ResourceLedger,
 ) -> Result<RegionRelation> {
     let construct = cancel_at(ErrorStage::CandidateConstruction);

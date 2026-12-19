@@ -41,18 +41,31 @@ fn equal_length_reverse_legs_do_not_share_a_request_or_skip_directory_cost() -> 
     let bytes = order.borrowed_bytes()? + core::mem::size_of_val(&runs) as u64 + moved;
     assert_eq!(runs.borrowed_bytes()?, bytes);
     let twin = order.runs(0, WireLengthScope::Material, EMPTY, 0)?;
+    let report = crate::published_wire_visits(&wire, PublishedRegionRef::Legacy(&region), EMPTY, 0)?;
+    let owned_query = Query::new(&report, 0, WireLengthScope::Material, EMPTY)?;
+    let owned_ledger = run_budget(&owned_query, EMPTY, 0, WORKING_SET_LIMIT)?;
+    let owned = build_runs(owned_query, EMPTY, &owned_ledger, || {})?;
+    let snapshot = owned_ledger.snapshot();
+    let resident = report.allocation_bytes()? + core::mem::size_of_val(&report) as u64;
+    assert_eq!(snapshot.borrowed, resident);
+    assert_eq!(snapshot.used - snapshot.exit, owned.allocation_bytes());
+    let expected = resident + owned.allocation_bytes() + core::mem::size_of_val(&owned) as u64;
+    assert_eq!(owned.borrowed_bytes()?, expected);
+    let stop = CancellationState::new();
+    let (_, cost) = owned.measure_length(1, 32, stop.token(), 0)?;
+    assert_eq!(cost.borrowed_bytes, expected + stop.token().borrowed_state_bytes() as u64);
     let q = Run::new(&runs,0,EMPTY)?;
     let source = Source::Run(&q);
     assert_eq!(source.edge_count(),1);
     let ledger = budget(source, 0, EMPTY, WORKING_SET_LIMIT)?;
     {
         let ctx = DyadicContext::new(96, &ledger, EMPTY);
-        let cert = evaluate(source, 32, &ctx, true, EMPTY)?.unwrap();
+        let cert = evaluate(source, 32, &ctx, &ledger, true, EMPTY)?.unwrap();
         assert!(cert.satisfies(&ctx)?);
         let mut words = std::vec![0; result::encode(&cert, None, EMPTY)?];
         result::encode(&cert, Some(&mut words), EMPTY)?;
         result::check(&words, source, 32, &cert, &ctx, EMPTY)?;
-        for alt in [Run::new(&runs,1,EMPTY)?, Run::new(&twin,0,EMPTY)?] {
+        for alt in [Run::new(&runs,1,EMPTY)?, Run::new(&twin,0,EMPTY)?, Run::new(&owned,0,EMPTY)?] {
             let err = result::check(&words,Source::Run(&alt),32,&cert,&ctx,EMPTY).unwrap_err();
             assert_eq!(err.code,ErrorCode::CandidateRejected);
         }

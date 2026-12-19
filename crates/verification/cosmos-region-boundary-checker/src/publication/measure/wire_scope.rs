@@ -26,7 +26,7 @@ impl WireLengthScope {
         self.valid_counts(index.interior_count(), index.closed_count(), index.hole_count())
     }
 
-    pub(super) fn valid_counts(self, interiors: usize, closed: usize, holes: usize) -> bool {
+    pub(in crate::publication) fn valid_counts(self, interiors: usize, closed: usize, holes: usize) -> bool {
         match self {
             Self::InteriorComponent(id) => id < interiors,
             Self::ClosedComponent(id) => id < closed,

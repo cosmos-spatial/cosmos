@@ -261,6 +261,7 @@ COSMOS_API cosmos_status cosmos_v1_project(
 
 /*
  * 用与 project 相同的四个规范有理数在同一直线上换帧，返回独立投影。
+ * 接受普通投影和代数投影，保留原类型。
  * 可改变锚、方向及尺度。直线不重合时即使投影为空也返回 COSMOS_BAD_ARGUMENT。
  */
 COSMOS_API cosmos_status cosmos_v1_projection_reframe(
@@ -277,13 +278,14 @@ typedef struct cosmos_projection_interval {
     uint32_t is_point, reserved;
 } cosmos_projection_interval;
 
+/* 概要兼容两类投影。projection_interval 仅读取普通投影，代数区间由专用入口读取。 */
 COSMOS_API cosmos_status cosmos_v1_projection_info(
     cosmos_context *ctx, cosmos_handle projection, cosmos_projection_info *out);
 COSMOS_API cosmos_status cosmos_v1_projection_interval(
     cosmos_context *ctx, cosmos_handle projection, uint64_t row, cosmos_projection_interval *out);
 
 /*
- * 两个投影须在同一上下文，锚和方向逐分量相等，允许同一句柄。
+ * 两个投影须在同一上下文且同类，锚和方向逐分量相等，允许同一句柄。
  * 帧不符即使为空也返回 COSMOS_BAD_ARGUMENT。失败保持输出原值。
  * 比较最小欧氏间距与整纳米限值。两者非空时 has_pair 为 1，
  * order 为 -1、0、1（小于、等于、大于）。任一为空时两个字段均为 0。
@@ -305,6 +307,24 @@ COSMOS_API cosmos_status cosmos_v1_projection_compare_gap(
 COSMOS_API cosmos_status cosmos_v1_projection_closest_span(
     cosmos_context *ctx, cosmos_handle left, cosmos_handle right, cosmos_handle *out);
 
+/*
+ * 一份普通或代数投影上最小的正占用宽度或有界内部间隙。
+ * 单点不计为正占用，但分隔两个间隙。长度是参数差乘方向模，单位为 nm。
+ * first_index 是最早的原区间号或间隙号，从 0 开始。间隙 i 位于第 i、i+1 行之间。
+ * tie_count 为所有同宽最小项的数量。order 为最小值相对 limit_nm 的 -1、0、1。
+ * 无适用项时四字段全为 0。保留位恒为 0。失败保持输出，不创建新句柄。
+ */
+enum { COSMOS_WIDTH_OCCUPIED = 0, COSMOS_WIDTH_INTERNAL_GAP = 1 };
+typedef struct cosmos_projection_minimum {
+    uint64_t first_index, tie_count;
+    int32_t order;
+    uint32_t reserved;
+} cosmos_projection_minimum;
+
+COSMOS_API cosmos_status cosmos_v1_projection_compare_minimum_width(
+    cosmos_context *ctx, cosmos_handle owner, uint32_t kind, uint64_t limit_nm,
+    cosmos_projection_minimum *out);
+
 typedef uint32_t cosmos_measure_unit;
 enum { COSMOS_NANOMETRE = 1, COSMOS_SQUARE_NANOMETRE = 2 };
 
@@ -318,7 +338,7 @@ typedef struct cosmos_measure_interval {
  * COSMOS_KIND_REGION、COSMOS_KIND_ALGEBRAIC_REGION 返回面积和含孔的边界长。
  * COSMOS_KIND_WIRE、COSMOS_KIND_CONTACT_CURVES、COSMOS_KIND_EROSION_CURVES
  * 只返回支撑总长，读取面积返回 COSMOS_RANGE。整份交集或内缩报告须先 take_parts。
- * COSMOS_KIND_PROJECTION 只返回平面中投影占用的总长，重叠计一次，间隙和单点不计长。
+ * 普通投影与代数投影只返回平面中投影占用的总长，重叠计一次，间隙和单点不计长。
  * 每个区间宽度至多 2^-width_bits。COSMOS_KIND_MEASURE 结果可在源释放后读取。
  * measure_words 写出下界与上界的实际非负分子字，均低位字在前，空幅值表示零。
  * 两端共同乘以 2^-fraction_bits。words 为 NULL 且 capacity 为 0 时只读取概要。

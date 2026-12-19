@@ -16,7 +16,8 @@ COSMOS is an exact planar geometry kernel for PCB, EDA, and CAM software. It rep
 | Set operations | Compute union, intersection, difference, and symmetric difference, including multi-region combinations and ordered material operations |
 | Material and provenance | Combine traces, arcs, and pads of different widths, select material by coverage depth, and trace finished edges and contacts to their sources |
 | Spatial relations and measurement | Classify interior and boundary relations, locate copper islands and holes, and measure boundary clearance, area, perimeter, and gaps in a projection |
-| Directed paths | Follow a trace in input order, identify transitions and shared edges, and measure travel within a selected component |
+| [Static scenes](scripts/bridge/scene.c) | Find neighbors and check clearance, exclusion, and enclosure rules. Each conflict identifies the objects and the rule. For two nonempty materials, the report also supplies an exact nearest-point pair. |
+| Directed paths | Identify transitions and shared edges in input order. Measure travel within a material component or along a single [continuous run](scripts/bridge/wire-runs.c). |
 | Manufacturing constructions | Buffer traces, offset material, and compute Minkowski sums and constrained Delaunay meshes within their supported domains |
 
 When two copper regions share an edge, their ordinary intersection contains that edge and their regularized area intersection is empty. An intersection dimension query distinguishes point contact, edge contact, and area overlap. Applications can compare geometric measurements with their own process thresholds.

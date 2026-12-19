@@ -12,5 +12,6 @@ pub(super) mod round_support_components;
 pub(super) mod round_support_contacts;
 pub(super) mod arc_profile;
 pub(super) mod route_profile;
+pub(crate) mod scene;
 pub(super) mod segment_profile;
 pub(super) mod wire_relation;

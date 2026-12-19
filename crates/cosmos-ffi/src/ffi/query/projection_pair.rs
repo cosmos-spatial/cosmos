@@ -4,7 +4,7 @@ use crate::{
     abi::Handle, context::Context, ffi::{Opaque, advanced::output, work}, object::Object,
     status::{HANDLE, Result, Status, kernel},
 };
-use cosmos_api::{LineProjection, bridge};
+use cosmos_api::bridge;
 use std::mem::size_of;
 
 #[repr(C)]
@@ -19,18 +19,29 @@ const SPAN: u64 = QUERY_CONTROL + size_of::<Handle>() as u64;
 // 先核验上层在途工作集，再移交下层确实会重计的借用。两参数可引用同一对象。
 fn inputs(
     context: &Context, left: Handle, right: Handle, control: u64,
-) -> Result<(&LineProjection, &LineProjection, u64)> {
+) -> Result<(&Object, &Object, u64)> {
     context.outer(0, control)?;
     let a = context.get(left)?;
     let b = context.get(right)?;
-    let (Object::Projection(x), Object::Projection(y)) = (a, b) else { return Err(HANDLE); };
+    if !matches!((a, b), (Object::Projection(_), Object::Projection(_))
+        | (Object::AlgebraicProjection(_), Object::AlgebraicProjection(_))) {
+        return Err(HANDLE);
+    }
     let outer = context.outer(a.borrowed(Some(b))?, control)?;
-    Ok((x, y, outer))
+    Ok((a, b, outer))
 }
 
 fn compare(context: &Context, left: Handle, right: Handle, limit_nm: u64) -> Result<Comparison> {
     let (a, b, outer) = inputs(context, left, right, COMPARE)?;
-    let order = bridge::compare_projection_gap(a, b, limit_nm, outer, context.cancel()).map_err(kernel)?;
+    let order = match (a, b) {
+        (Object::Projection(x), Object::Projection(y)) => {
+            bridge::compare_projection_gap(x, y, limit_nm, outer, context.cancel())
+        }
+        (Object::AlgebraicProjection(x), Object::AlgebraicProjection(y)) => {
+            bridge::algebraic_projection::compare_gap(x, y, limit_nm, outer, context.cancel())
+        }
+        _ => return Err(HANDLE),
+    }.map_err(kernel)?;
     let result = match order {
         Some(value) => Comparison { has_pair: 1, order: value as i32 },
         None => Comparison { has_pair: 0, order: 0 },
@@ -42,8 +53,16 @@ fn compare(context: &Context, left: Handle, right: Handle, limit_nm: u64) -> Res
 fn closest(context: &mut Context, left: Handle, right: Handle) -> Result<Handle> {
     let (a, b, outer) = inputs(context, left, right, SPAN)?;
     context.has_room()?;
-    let value = bridge::closest_projection_span(a, b, outer, context.cancel()).map_err(kernel)?;
-    context.publish_work(Object::Projection(value), SPAN)
+    let value = match (a, b) {
+        (Object::Projection(x), Object::Projection(y)) => {
+            bridge::closest_projection_span(x, y, outer, context.cancel()).map(Object::Projection)
+        }
+        (Object::AlgebraicProjection(x), Object::AlgebraicProjection(y)) => {
+            bridge::algebraic_projection::closest_span(x, y, outer, context.cancel()).map(Object::AlgebraicProjection)
+        }
+        _ => return Err(HANDLE),
+    }.map_err(kernel)?;
+    context.publish_work(value, SPAN)
 }
 
 /// @brief 比较同帧投影的最小欧氏间距和整纳米限值，空输入无最近对。

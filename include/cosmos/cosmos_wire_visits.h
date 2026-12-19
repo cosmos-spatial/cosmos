@@ -103,4 +103,48 @@ COSMOS_API cosmos_status cosmos_v1_wire_visit_contour(
 COSMOS_API cosmos_status cosmos_v1_wire_visit_junction(
     cosmos_context *ctx, cosmos_handle report, uint64_t i, uint32_t end, cosmos_wire_visit_junction *out);
 
+/* 单条原轮廓按行进顺序的极大连续部分。条件同时作用于接点和开段。
+ * 使用 measure_wire_visits 的 scope 和 component。只在声明闭合时回接首尾。
+ * 含原起点的项排第一，其余按首次遇到的顺序。编号属于同一报告、轮廓与条件。 */
+typedef uint32_t cosmos_wire_run_kind;
+enum {
+    COSMOS_WIRE_RUN_POINT = 0,
+    COSMOS_WIRE_RUN_SPAN = 1,
+    COSMOS_WIRE_RUN_CYCLE = 2
+};
+
+/* POINT 用 point_visit 全局经过号和 point_end 标记一个接点，优先取出行起点 0，
+ * 仅开放末端取入行终点 1。其余类型 point_visit 为 COSMOS_ABSENT，point_end 为 0。
+ * SPAN 的 first 非空，跨缝后还有正长经过才有 second。两范围均按全局经过号读取。
+ * start_included、end_included 指示两端是否包含，取 0 或 1。其余类型两位均为 0。
+ * CYCLE 的 first 覆盖完整闭合轮廓，若仅缺一个接点仍为 SPAN。未用范围均为 {0,0}。 */
+typedef struct cosmos_wire_run {
+    cosmos_wire_visit_range first, second;
+    uint64_t point_visit;
+    cosmos_wire_run_kind kind;
+    uint32_t point_end, start_included, end_included;
+} cosmos_wire_run;
+
+/* 起点、开部、终点各自所属的项号。未入选为 COSMOS_ABSENT。 */
+typedef struct cosmos_wire_run_membership {
+    uint64_t start, span, end;
+} cosmos_wire_run_membership;
+
+/* 以下三个函数均执行计算，含查数量，预取消返回 COSMOS_CANCELLED。
+ * 两个批量入口无需空槽。out=NULL 且 capacity=0 时仅写 count。否则 capacity 以记录为单位，
+ * 输出数组与 count 互不重叠。容量不足返回 COSMOS_RANGE。失败时所有输出不变。 */
+COSMOS_API cosmos_status cosmos_v1_wire_runs(
+    cosmos_context *ctx, cosmos_handle report, uint64_t contour, cosmos_wire_length_scope scope,
+    uint64_t component, cosmos_wire_run *out, uint64_t capacity, uint64_t *count);
+/* 按本轮廓的经过次序返回 visit_count 项。偏移 i 对应 first_visit+i，即使没有连续部分
+ * 也为每行返回一条记录。每个有效编号对应同条件下 wire_runs 数组的下标。 */
+COSMOS_API cosmos_status cosmos_v1_wire_run_memberships(
+    cosmos_context *ctx, cosmos_handle report, uint64_t contour, cosmos_wire_length_scope scope,
+    uint64_t component, cosmos_wire_run_membership *out, uint64_t capacity, uint64_t *count);
+/* 从报告重建目录量测第 index 项，越界 RANGE。孤点精确为零，跨缝按两段总和验宽。
+ * 成功返回可独立读取的 COSMOS_KIND_MEASURE，区间宽度至多 2^-width_bits nm。 */
+COSMOS_API cosmos_status cosmos_v1_measure_wire_run(
+    cosmos_context *ctx, cosmos_handle report, uint64_t contour, cosmos_wire_length_scope scope,
+    uint64_t component, uint64_t index, uint32_t width_bits, cosmos_handle *out);
+
 #endif

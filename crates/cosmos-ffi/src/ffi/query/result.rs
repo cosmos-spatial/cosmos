@@ -26,8 +26,12 @@ pub unsafe extern "C" fn cosmos_v1_projection_info(
         call(ctx, |context| {
             check_spans(ctx, &[span(out, 1)?])?;
             context.outer(0, QUERY_CONTROL + size_of::<Projection>() as u64)?;
-            let Object::Projection(result) = context.get(owner)? else { return Err(HANDLE); };
-            out.write(Projection { count: result.interval_count() as u64,
+            let count = match context.get(owner)? {
+                Object::Projection(result) => result.interval_count(),
+                Object::AlgebraicProjection(result) => result.interval_count(),
+                _ => return Err(HANDLE),
+            };
+            out.write(Projection { count: count as u64,
                 frame: [0, 1, 2, 3].map(|field| Scalar { owner, row: 0, table: PROJECTION_FRAME, field }) });
             Ok(())
         })

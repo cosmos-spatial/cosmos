@@ -1,7 +1,8 @@
+use crate::ffi::test_context::Opened;
 use super::*;
 use super::super::{Point, POINT, live_bytes};
 use crate::{
-    allocations::range_size, context::{Context, WORKING_LIMIT}, status::{ARGUMENT, BUDGET, OK},
+    allocations::range_size, context::WORKING_LIMIT, status::{ARGUMENT, BUDGET, OK},
 };
 use cosmos_api::{CancellationState, ErrorCode, Region, union_round_supports};
 
@@ -10,20 +11,20 @@ const PAD: Support = Support {
     kind: POINT, diameter_nm: 8,
 };
 
-fn submit(context: &mut Context, target: Handle, input: &[Support], out: &mut Handle) -> Status {
+fn submit(context: &mut Opened, target: Handle, input: &[Support], out: &mut Handle) -> Status {
     let n = u32::try_from(input.len()).unwrap();
     // Safety：单线程串行独占上下文。数组和句柄各自完整有效，与彼此和上下文分离。
     unsafe {
         cosmos_v1_trace_round_boundary(
-            std::ptr::from_mut(context).cast(), target, input.as_ptr(), n, 1, out,
+            context.raw(), target, input.as_ptr(), n, 1, out,
         )
     }
 }
 
 #[test]
 fn only_present_tables_remain_charged_and_readable_after_releasing_the_target() {
-    let mut c = Context::new(0).unwrap();
-    let base = c.outer(0,0).unwrap();
+    let mut c = Opened::new();
+    let base = c.with(|live| live.outer(0,0).unwrap());
     for (empty,n,active) in [
         (false,2,[true,true,true,true]), (false,0,[true,false,false,false]),
         (true,2,[false,false,true,false]), (true,0,[false;4]),
@@ -33,25 +34,27 @@ fn only_present_tables_remain_charged_and_readable_after_releasing_the_target() 
         } else {
             Object::Region(Region::rectangle([0,0],[8,8]).unwrap())
         };
-        let target = c.publish_work(value,0).unwrap();
+        let target = c.with(|live| live.publish_work(value,0).unwrap());
         let mut handle = 0;
         assert_eq!(submit(&mut c,target,&[PAD;2][..n],&mut handle),OK);
-        c.release(target).unwrap();
-        let object = c.get(handle).unwrap();
-        let storage = object.storage().unwrap();
-        assert_eq!(storage.exclusive,0);
-        let mut bytes = 0;
-        for (i,range) in storage.ranges.into_iter().enumerate() {
-            let size = range_size(range).unwrap();
-            assert_eq!(size != 0,active[i/2]);
-            bytes += size;
-        }
-        assert_eq!(c.outer(0,0).unwrap(),base+bytes);
-        let Object::RoundBoundary(r) = object else { panic!() };
-        assert_eq!(r.len(),n);
-        if n != 0 { assert_eq!(r.hit_count(1),Some(if empty {0} else {4})); }
-        c.release(handle).unwrap();
-        assert_eq!(c.outer(0,0).unwrap(),base);
+        c.with(|c| {
+            c.release(target).unwrap();
+            let object = c.get(handle).unwrap();
+            let storage = object.storage().unwrap();
+            assert_eq!(storage.exclusive,0);
+            let mut bytes = 0;
+            for (i,range) in storage.ranges.into_iter().enumerate() {
+                let size = range_size(range).unwrap();
+                assert_eq!(size != 0,active[i/2]);
+                bytes += size;
+            }
+            assert_eq!(c.outer(0,0).unwrap(),base+bytes);
+            let Object::RoundBoundary(r) = object else { panic!() };
+            assert_eq!(r.len(),n);
+            if n != 0 { assert_eq!(r.hit_count(1),Some(if empty {0} else {4})); }
+            c.release(handle).unwrap();
+            assert_eq!(c.outer(0,0).unwrap(),base);
+        });
     }
 }
 
@@ -60,17 +63,22 @@ fn conversion_and_the_resident_cancel_state_are_admitted_before_publication() {
     let invalid = Support { kind: u32::MAX, ..PAD };
     let exact = live_bytes(2).unwrap() + EXTRA + 2 * size_of::<RoundSupport>() as u64;
     for (short,expected) in [(1,BUDGET),(0,ARGUMENT)] {
-        let mut c = Context::new(0).unwrap();
+        let mut c = Opened::new();
         let board = Region::rectangle([0,0],[8,8]).unwrap();
-        let target = c.publish_work(Object::Region(board),0).unwrap();
-        c.leave_test_budget(exact-short);
-        let before = c.outer(0,0).unwrap();
+        let (target,before) = c.with(|c| {
+            let target = c.publish_work(Object::Region(board),0).unwrap();
+            c.leave_test_budget(exact-short);
+            let before = c.outer(0,0).unwrap();
+            (target,before)
+        });
         let mut out = 87;
         assert_eq!(submit(&mut c,target,&[PAD,invalid],&mut out),expected);
         assert_eq!(submit(&mut c,target,&[PAD;2],&mut out),BUDGET);
         assert_eq!(out,87);
-        assert_eq!(c.outer(0,0).unwrap(),before);
-        c.release(target).unwrap();
+        c.with(|c| {
+            assert_eq!(c.outer(0,0).unwrap(),before);
+            c.release(target).unwrap();
+        });
     }
     let board = Region::rectangle([0,0],[8,8]).unwrap();
     let state = CancellationState::new();

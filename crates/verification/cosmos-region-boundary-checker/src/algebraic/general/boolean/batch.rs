@@ -1,5 +1,5 @@
 //! 一次完整排列按所有材料的开面覆盖层数选择结果。
-mod budget;
+pub(in crate::algebraic::general) mod budget;
 mod chain;
 pub use chain::evaluate_published_mixed_chain;
 mod layers;

@@ -1,7 +1,7 @@
 //! 单条有向轮廓上材料位置的极大连通部分。
-use super::wire_runs_check;
+use super::{visit_input::VisitInput, wire_runs_check};
 use crate::{
-    PublishedWireSourceOrder, WireLengthScope as Scope, WireSourceSpan, WireSourceVisit,
+    PublishedWireSourceOrder, PublishedWireVisitReport, WireLengthScope as Scope, WireSourceSpan, WireSourceVisit,
     error::{cancel_at, capacity_error, observe, observe_at, rejected, require}, region_boolean::WORKING_SET_LIMIT,
 };
 use core::{mem::size_of, ops::Range};
@@ -13,7 +13,7 @@ use cosmos_runtime::{
 };
 
 pub(super) struct Query<'a> {
-    pub(super) order: &'a PublishedWireSourceOrder<'a>,
+    pub(super) order: VisitInput<'a>,
     pub(super) scope: Scope,
     pub(super) rows: Range<usize>,
     pub(super) closed: bool,
@@ -22,21 +22,21 @@ pub(super) struct Query<'a> {
 
 impl<'a> Query<'a> {
     pub(super) fn new(
-        order: &'a PublishedWireSourceOrder<'a>, contour: usize, scope: Scope, cancel: CancellationToken<'_>,
+        order: impl Into<VisitInput<'a>>, contour: usize, scope: Scope, cancel: CancellationToken<'_>,
     ) -> Result<Self> {
         observe_at(cancel, ErrorStage::InputValidation)?;
         let invalid = || Error {
             code: ErrorCode::ResultIndexOutOfRange, stage: Some(ErrorStage::InputValidation), input_index: None,
         };
-        let wire = order.wire();
-        let ids = wire.contour_source_range(contour).ok_or_else(invalid)?;
-        if !scope.valid(order.connectivity()) { return Err(invalid()); }
+        let order = order.into();
+        let (ids, closure) = order.contour(contour)?.ok_or_else(invalid)?;
+        if !order.valid(scope) { return Err(invalid()); }
+        require(!ids.is_empty())?;
         let first = order.source_range(ids.start).ok_or_else(rejected)?.start;
         let last = ids.end.checked_sub(1).ok_or_else(rejected)?;
         let end = order.source_range(last).ok_or_else(rejected)?.end;
-        let src = wire.source(ids.start).ok_or_else(rejected)?;
-        require(src.contour == contour && first < end && end <= order.len())?;
-        let closed = matches!(src.closure, ContourClosure::Closed);
+        require(first < end && end <= order.len())?;
+        let closed = matches!(closure, ContourClosure::Closed);
         let cells = (end-first).checked_mul(2).and_then(|n| n.checked_add(usize::from(!closed)))
             .ok_or_else(capacity_error)?;
         Ok(Self { order, scope, rows: first..end, closed, cells })
@@ -66,12 +66,16 @@ impl PublishedWireSourceRuns<'_> {
     pub fn rows(&self) -> Range<usize> { self.query.rows.clone() }
     pub fn is_closed(&self) -> bool { self.query.closed }
 
-    pub(crate) fn order(&self) -> &PublishedWireSourceOrder<'_> { self.query.order }
+    pub(super) fn order(&self) -> VisitInput<'_> { self.query.order }
+
+    /// 目录独占的动态驻留，含共享控制。借用的报告或原表由调用方另行持有。
+    pub fn allocation_bytes(&self) -> u64 {
+        self.words.as_ref().map_or(0, |words| words.allocation_bytes())
+    }
 
     pub(crate) fn borrowed_bytes(&self) -> Result<u64> {
-        let directory = self.words.as_ref().map_or(0, |words| words.allocation_bytes());
         self.query.order.borrowed_bytes()?.checked_add(size_of::<Self>() as u64)
-            .and_then(|bytes| bytes.checked_add(directory)).ok_or_else(capacity_error)
+            .and_then(|bytes| bytes.checked_add(self.allocation_bytes())).ok_or_else(capacity_error)
     }
 
     /// 先处理唯一可能跨缝的首项，其余位置对按起点严格递增且互斥。
@@ -132,10 +136,29 @@ impl PublishedWireSourceOrder<'_> {
     pub fn runs(
         &self, contour: usize, scope: Scope, cancel: CancellationToken<'_>, outer: u64,
     ) -> Result<PublishedWireSourceRuns<'_>> {
-        let query = Query::new(self, contour, scope, cancel)?;
-        let ledger = budget(&query, cancel, outer, WORKING_SET_LIMIT)?;
-        execute(query, cancel, &ledger, || {})
+        runs(self.into(), contour, scope, cancel, outer)
     }
+}
+
+impl PublishedWireVisitReport {
+    /// @brief 在本报告声明的轮廓上提取极大连续部分。只借用本次报告。
+    /// @pre outer 覆盖包装和调用控制，报告与取消状态由本层计入。
+    /// @post 保留孤点与真实接缝，核验覆盖和极大性后才交付。失败无部分目录。
+    /// @complexity N 行、J 条声明、R 项，O(N log(J+1)) 时间，O(R) 输出，常数额外空间。
+    /// @thread_safety 同步只读，目录不能比报告存活更久。
+    pub fn runs(
+        &self, contour: usize, scope: Scope, cancel: CancellationToken<'_>, outer: u64,
+    ) -> Result<PublishedWireSourceRuns<'_>> {
+        runs(self.into(), contour, scope, cancel, outer)
+    }
+}
+
+fn runs<'a>(
+    input: VisitInput<'a>, contour: usize, scope: Scope, cancel: CancellationToken<'_>, outer: u64,
+) -> Result<PublishedWireSourceRuns<'a>> {
+    let query = Query::new(input, contour, scope, cancel)?;
+    let ledger = budget(&query, cancel, outer, WORKING_SET_LIMIT)?;
+    execute(query, cancel, &ledger, || {})
 }
 
 pub(super) fn budget(query: &Query<'_>, cancel: CancellationToken<'_>, outer: u64, limit: u64) -> Result<ResourceLedger> {
@@ -146,6 +169,7 @@ pub(super) fn budget(query: &Query<'_>, cancel: CancellationToken<'_>, outer: u6
         [Result<Query<'_>>; 5], [Result<PublishedWireSourceRuns<'_>>; 5], [Result<ResourceLedger>; 3],
         [Result<Option<PreparedResult<'_,u64>>>; 5], [BudgetedBuffer<'_,u64,Building>; 3],
         [BudgetedBuffer<'_,u64,Frozen>; 3], [LoanBuffer<'_,u64>; 3], [Range<usize>; 14],
+        [VisitInput<'_>; 6], [Result<Option<(Range<usize>, ContourClosure)>>; 3],
         [Option<WireSourceVisit<'_>>; 5], [Option<WireSourceSpan<'_>>; 5], [Scope; 8],
         [&[u32]; 20], [&[u64]; 14], [usize; 150], [u64; 44], [u32; 32], [CancellationToken<'_>; 14],
     )>() as u64;

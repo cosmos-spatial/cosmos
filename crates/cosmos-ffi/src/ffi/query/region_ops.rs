@@ -1,5 +1,6 @@
 mod coverage;
 mod mixed;
+mod section;
 
 use super::{QUERY_CONTROL, capacity_bytes, check_spans, operation, reserve};
 use crate::{
@@ -167,6 +168,28 @@ pub unsafe extern "C" fn cosmos_v1_project(
     }
 }
 
+/// @brief 投影代数区域、代数分维报告、余部或独立代数点线，保留高次端点。失败不改写输出。
+/// @complexity N 个实际片与点需 O(N log(N+1)) 次比较，另计位长、消元和实际字表。
+/// # Safety
+/// 本 DLL 的存活上下文由创建线程独占。四条规范描述、完整幅值数组各在一个分配内，
+/// 已初始化且只读。输出独占可写一个句柄。各区间对齐、互斥并与上下文和内部存储分离，
+/// 前件保持到同步返回。
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn cosmos_v1_project_algebraic(
+    ctx: *mut Opaque, owner: Handle, records: *const Rational, words: *const u32,
+    count: u32, out: *mut Handle,
+) -> Status {
+    // Safety：只在同步调用内借用帧。先验跨度与开销，取得自持结果并注册后一次写出。
+    unsafe {
+        work(ctx, |context| {
+            observed_parameters(ctx, context, owner, records, words, count, out, |object, [x, y, a, b], outer, cancel| {
+                let frame = LineProjectionFrame::from_limbs([x, y], [a, b]);
+                project_algebraic_object(object, frame, outer, cancel).map(Object::AlgebraicProjection)
+            })
+        })
+    }
+}
+
 /// @brief 在同一条直线上精确换帧，允许反向。成功返回新的自持投影，失败不写回。
 /// @complexity n 段需 O(n+1) 次精确运算，另计输入位长和结果字数。
 /// # Safety
@@ -182,12 +205,42 @@ pub unsafe extern "C" fn cosmos_v1_projection_reframe(
     unsafe {
         work(ctx, |context| {
             observed_parameters(ctx, context, owner, records, words, count, out, |object, [x, y, a, b], outer, cancel| {
-                let Object::Projection(source) = object else { return Err(HANDLE); };
                 let frame = LineProjectionFrame::from_limbs([x, y], [a, b]);
-                bridge::reframe_projection(source, frame, outer, cancel).map(Object::Projection).map_err(kernel)
+                match object {
+                    Object::Projection(source) => bridge::reframe_projection(source, frame, outer, cancel)
+                        .map(Object::Projection),
+                    Object::AlgebraicProjection(source) => bridge::algebraic_projection::reframe(source, frame, outer, cancel)
+                        .map(Object::AlgebraicProjection),
+                    _ => return Err(HANDLE),
+                }.map_err(kernel)
             })
         })
     }
+}
+
+// 所有类型分派在安全 Rust 内完成。二维区域单独走原有入口，整份报告只借读。
+fn project_algebraic_object(
+    object: &Object, frame: LineProjectionFrame<'_>, outer: u64, cancel: cosmos_api::CancellationToken<'_>,
+) -> Result<cosmos_api::AlgebraicProjection> {
+    use cosmos_api::AlgebraicDistanceGeometry as Geometry;
+    match object {
+        Object::AlgebraicRegion(region) => bridge::algebraic_projection::project(region, frame, outer, cancel),
+        // 紧凑值没有独立分配，原内联槽全部留在 outer，按值的副本由桥与内核控制覆盖。
+        Object::AlgebraicPoint(v) => bridge::algebraic_projection::project_parts(Geometry::Point(*v), frame, outer, cancel),
+        Object::AlgebraicSegment(v) => bridge::algebraic_projection::project_parts(Geometry::Segment(*v), frame, outer, cancel),
+        Object::ErosionCurves(v) => bridge::algebraic_projection::project_parts(v.into(), frame, outer, cancel),
+        Object::ErosionPoints(v) => bridge::algebraic_projection::project_parts(v.into(), frame, outer, cancel),
+        Object::Parts(report) => {
+            let source = match report {
+                Parts::AlgebraicIntersection(v) => Geometry::OrdinaryIntersection(v),
+                Parts::AlgebraicWireIntersection(v) => Geometry::WireIntersection(v),
+                Parts::Inset(v) => Geometry::Inset(v),
+                _ => return Err(HANDLE),
+            };
+            bridge::algebraic_projection::project_parts(source, frame, report_outer(report, outer)?, cancel)
+        }
+        _ => return Err(HANDLE),
+    }.map_err(kernel)
 }
 
 fn project_object(
@@ -221,7 +274,10 @@ fn report_outer(report: &Parts, outer: u64) -> Result<u64> {
         Parts::RegionIntersection(v) =>
             size_of_val(v.area()) + size_of_val(v.contact_curves()) + size_of_val(v.isolated_points()),
         Parts::WireIntersection(v) => size_of_val(v.curves()) + size_of_val(v.isolated_points()),
-        Parts::Inset(_) | Parts::AlgebraicIntersection(_) | Parts::AlgebraicWireIntersection(_) => return Err(HANDLE),
+        // SDK 对这三种报告在编译时核实成员内联总和与报告本体相等。
+        Parts::Inset(v) => size_of_val(v),
+        Parts::AlgebraicIntersection(v) => size_of_val(v),
+        Parts::AlgebraicWireIntersection(v) => size_of_val(v),
     };
     let rest = size_of_val(report).checked_sub(inline).ok_or(crate::status::INTERNAL)?;
     outer.checked_add(rest as u64).ok_or(LIMIT)
@@ -283,6 +339,9 @@ pub unsafe extern "C" fn cosmos_v1_measure(
                     region, width_bits, outer, context.cancel(),
                 ).map(Object::RegionMeasure),
                 Object::Wire(wire) => bridge::measure_wire(wire, width_bits, outer, context.cancel()).map(Object::WireLength),
+                Object::AlgebraicProjection(value) => bridge::algebraic_projection::measure(
+                    value, width_bits, outer, context.cancel(),
+                ).map(Object::WireLength),
                 Object::Projection(value) => bridge::measure_projection(
                     value, width_bits, outer, context.cancel(),
                 ).map(Object::WireLength),
